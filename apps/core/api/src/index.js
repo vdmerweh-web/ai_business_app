@@ -30,8 +30,10 @@ import {runBobbyTask} from './bobby.js';
 import * as Sites from './sites.js';
 import {seoCheck} from './seo.js';
 import {seedWorkspaces, workspaceRoutes, ensureDemoSites} from './workspaces.js';
+import {brandCleanup} from './brandcleanup.js';
 
 seedTenants();
+brandCleanup();
 seedWorkspaces();
 promptLogInit();
 changeLogInit();

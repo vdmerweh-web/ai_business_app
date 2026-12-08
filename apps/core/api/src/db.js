@@ -5,7 +5,8 @@ import path from 'path';
 
 const FILE = process.env.DB_FILE || '/data/app.db';
 const BACKUP_DIR = process.env.BACKUP_DIR || '/backups';
-const SCHEMA = 5; // 8 Dec 2026: no structure change; bump only so the app writes a DB backup before the brand-scope deploy.
+const SCHEMA = 6; // 8 Dec 2026: no structure change; bump only so the app writes a DB backup before the Planet Grid clean-up.
+
 
 fs.mkdirSync(path.dirname(FILE), {recursive: true});
 export const db = new Database(FILE);
