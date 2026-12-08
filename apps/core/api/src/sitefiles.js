@@ -116,8 +116,11 @@ export function cleanSpec(s) {
   };
 }
 
+// Content is tidied on read too, so older files (saved before section ids) get their ids.
 export function readSpec(slug, copy) {
-  try { return JSON.parse(fs.readFileSync(path.join(copyDir(slug, copy), 'spec.json'), 'utf8')); } catch { return null; }
+  let j;
+  try { j = JSON.parse(fs.readFileSync(path.join(copyDir(slug, copy), 'spec.json'), 'utf8')); } catch { return null; }
+  try { return cleanSpec(j); } catch { return j; }
 }
 export function writeSpec(slug, copy, spec) {
   const dir = copyDir(slug, copy);
