@@ -1,5 +1,6 @@
 // Bobby: the client's in-app helper. All reads are scoped to req.user.client_id.
 import express from 'express';
+import {BRAND_NAME} from './brand.js';
 import crypto from 'crypto';
 import fs from 'fs';
 import path from 'path';
@@ -137,7 +138,7 @@ function systemPrompt(client, user) {
     `Useful next steps to offer: look at the site, send a logo and pictures (they can attach a file in this chat; a Resources page for uploads is also coming soon), and later set up the contact form (CRM, Customer Relationship Management) and Scott, the helper on the public site.`,
     SITE_PROMPT,
     modePrompt(client.id),
-    `You work on the R100 of Grok credits included in their monthly plan. If credits run out, say so kindly and tell them to ask Planet Grid about a top-up. Do not promise free extra credits.`,
+    `You work on the R100 of Grok credits included in their monthly plan. If credits run out, say so kindly and tell them to ask ${BRAND_NAME} about a top-up. Do not promise free extra credits.`,
   ].filter(Boolean).join('\n');
 }
 
@@ -228,7 +229,7 @@ async function callXai(messages, tools) {
     const msg = data?.error?.message || data?.error || `The Grok service returned ${r.status}`;
     console.error('xai error', r.status, typeof msg === 'string' ? msg.slice(0, 200) : 'err');
     throw err(r.status === 401 || r.status === 403
-      ? 'The Grok key was rejected. Please check it with Planet Grid.'
+      ? `The Grok key was rejected. Please check it with ${BRAND_NAME}.`
       : 'Bobby could not reach Grok just now. Please try again in a moment.', 502);
   }
   return {model, data};
@@ -255,7 +256,7 @@ async function replyTo(client, user, conv, userText, opts = {}) {
   return withPromptLog({agent: 'bobby', user, client, prompt: userText, conversationId: conv.id, triggerType: opts.triggerType || 'chat', triggerName: opts.triggerName || null, taskId: opts.taskId || null}, async ({markModel, setMeta}) => {
   const credits = creditsFor(client);
   if (credits.exhausted) {
-    const text = `Our AI (Artificial Intelligence) credits for this month are used up. The plan includes R${credits.allowanceZar.toFixed(0)} a month. Please ask Planet Grid about a top-up if you need more.`;
+    const text = `Our AI (Artificial Intelligence) credits for this month are used up. The plan includes R${credits.allowanceZar.toFixed(0)} a month. Please ask ${BRAND_NAME} about a top-up if you need more.`;
     const row = db.prepare("insert into bobby_messages(conversation_id,client_id,role,content) values(?,?,'assistant',?) returning *")
       .get(conv.id, client.id, text);
     db.prepare("update bobby_conversations set last_at=strftime('%Y-%m-%dT%H:%M:%fZ','now') where id=? and client_id=?").run(conv.id, client.id);
@@ -263,7 +264,7 @@ async function replyTo(client, user, conv, userText, opts = {}) {
     return row;
   }
   if (!apiKeySet()) {
-    const text = `I can show you around, but I am not connected to Grok yet. Planet Grid still needs to add an API (Application Programming Interface) key. Your site draft is at ${client.site_url || 'the link on this page'}, and you can already rename me with the Rename button.`;
+    const text = `I can show you around, but I am not connected to Grok yet. ${BRAND_NAME} still needs to add an API (Application Programming Interface) key. Your site draft is at ${client.site_url || 'the link on this page'}, and you can already rename me with the Rename button.`;
     const row = db.prepare("insert into bobby_messages(conversation_id,client_id,role,content) values(?,?,'assistant',?) returning *")
       .get(conv.id, client.id, text);
     db.prepare("update bobby_conversations set last_at=strftime('%Y-%m-%dT%H:%M:%fZ','now') where id=? and client_id=?").run(conv.id, client.id);

@@ -1,6 +1,7 @@
 // Google sign-in for staff (OIDC code flow + PKCE + state + nonce).
 // Email + password for client users. Session: random token in an httpOnly Secure SameSite=Lax cookie (cg_sid); only its SHA-256 hash is stored.
 import crypto from 'crypto';
+import {brandPublic} from './brand.js';
 import {createRemoteJWKSet, jwtVerify} from 'jose';
 import {db, now} from './db.js';
 import {checkPassword, getClient, clientPublic} from './clients.js';
@@ -70,6 +71,7 @@ function meOut(u) {
     name: u.name,
     picture: u.picture,
     role: u.role,
+    brand: brandPublic(),
     isAdmin: admin,
     adminAgents: admin ? agentsPublic() : [],
     client: client ? clientPublic(client, u) : null,

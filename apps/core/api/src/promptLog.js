@@ -2,6 +2,7 @@
 // Same column names on both apps. All AI calls must go through withPromptLog
 // so a call cannot skip the log. The client credit meter reads cost_zar from here.
 import os from 'os';
+import {brandRowSql} from './brand.js';
 import {AsyncLocalStorage} from 'node:async_hooks';
 import {db} from './db.js';
 import {isAppAdmin} from './staffcfg.js';
@@ -207,29 +208,29 @@ export function usageRoutes(r, {W}) {
     const byClient = db.prepare(`
       select l.client_id, coalesce(c.name,'(no company)') as name, c.slug as ref, ${agg}
       from ai_prompt_log l left join clients c on c.id=l.client_id
-      where l.created_at >= ? and l.created_at < ?
+      where l.created_at >= ? and l.created_at < ? and ${brandRowSql('l.client_id')}
       group by l.client_id
       order by credits desc, prompts desc
     `).all(start, endEx);
     const byUser = db.prepare(`
       select user_id, coalesce(user_email,'(unknown)') as email, ${agg}
-      from ai_prompt_log where created_at >= ? and created_at < ?
+      from ai_prompt_log where created_at >= ? and created_at < ? and ${brandRowSql('client_id')}
       group by user_id, user_email
       order by credits desc, prompts desc
     `).all(start, endEx);
     const byAgent = db.prepare(`
       select ai_agent as agent, ${agg}
-      from ai_prompt_log where created_at >= ? and created_at < ?
+      from ai_prompt_log where created_at >= ? and created_at < ? and ${brandRowSql('client_id')}
       group by ai_agent
       order by credits desc, prompts desc
     `).all(start, endEx);
     const byDay = db.prepare(`
       select substr(created_at, 1, 10) as day, ${agg}
-      from ai_prompt_log where created_at >= ? and created_at < ?
+      from ai_prompt_log where created_at >= ? and created_at < ? and ${brandRowSql('client_id')}
       group by 1
       order by 1
     `).all(start, endEx);
-    const totals = db.prepare(`select ${agg} from ai_prompt_log where created_at >= ? and created_at < ?`).get(start, endEx);
+    const totals = db.prepare(`select ${agg} from ai_prompt_log where created_at >= ? and created_at < ? and ${brandRowSql('client_id')}`).get(start, endEx);
     const xaiBalance = xaiBalanceSummary();
     res.json({from, to, serverName: serverName(), totals, byClient, byUser, byAgent, byDay, xaiBalance});
   }));
@@ -243,6 +244,7 @@ export function usageRoutes(r, {W}) {
              l.error_message, l.server_name, l.load_1, l.load_5, l.load_15, l.trigger_type, l.trigger_name, l.task_id
       from ai_prompt_log l
       left join clients c on c.id=l.client_id
+      where ${brandRowSql('l.client_id')}
       order by l.created_at desc
       limit ?
     `).all(limit);

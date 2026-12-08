@@ -3,6 +3,7 @@
 import crypto from 'crypto';
 import {db} from './db.js';
 import {isAppAdmin} from './staffcfg.js';
+import {clientInBrand, BRAND_DOMAIN} from './brand.js';
 import {getClient} from './clients.js';
 import {pgConfigured, encrypt, namesFor, provisionCopy, migrateCopy, copyPool, resetTestFromLive, tryConnect} from './pgsites.js';
 import * as F from './sitefiles.js';
@@ -20,6 +21,7 @@ export const sitesForClient = clientId => db.prepare('select * from sites where 
 export function siteFor(user, id) {
   const s = siteRow(id);
   if (!s) throw err('No such site', 404);
+  if (!clientInBrand(s.client_id)) throw err('No such site', 404);
   if (isAppAdmin(user) || (user.client_id && s.client_id === user.client_id)) return s;
   throw err('No such site', 404);
 }
@@ -86,7 +88,7 @@ export async function build(site, copy) {
     const r = await fetch(BUILDER + '/build', {
       method: 'POST', signal: AbortSignal.timeout(240e3),
       headers: {'Content-Type': 'application/json', 'X-Builder-Token': process.env.BUILDER_TOKEN || ''},
-      body: JSON.stringify({slug: site.slug, copy, appUrl: APP}),
+      body: JSON.stringify({slug: site.slug, copy, appUrl: APP, brandDomain: BRAND_DOMAIN}),
     });
     const j = await r.json().catch(() => ({}));
     if (!r.ok) throw new Error(j.error || 'Build failed (' + r.status + ')');
@@ -110,7 +112,7 @@ export function sitePublic(s, user) {
   return {
     id: s.id, slug: s.slug, name: s.name, clientId: s.client_id, clientName: client?.name, createdAt: s.created_at,
     liveUrl: `${APP}/s/${s.slug}/`, testUrl: `${APP}/s/${s.slug}/test/`,
-    futureUrl: `https://${s.slug}.codegreene.com/`,
+    futureUrl: `https://${s.slug}.${BRAND_DOMAIN}/`,
     copies: Object.fromEntries(copies.map(c => [c.copy, {status: c.status, build: c.build_status, buildError: c.build_error, builtAt: c.built_at, database: isAppAdmin(user) ? c.db_name : undefined}])),
     pendingPublish: pend.map(publishPublic),
     blocksChanged: F.blocksHash(s.slug, 'test') !== F.blocksHash(s.slug, 'live'),

@@ -1,6 +1,7 @@
 // SEO (Search Engine Optimization) check. Scores each built page of a copy (0-100)
 // and suggests fixes. Bobby uses this as his "SEO check" skill on the TEST copy.
 import fs from 'fs';
+import {BRAND_DOMAIN} from './brand.js';
 import path from 'path';
 import {parse} from 'node-html-parser';
 import {readSpec, publicDir} from './sitefiles.js';
@@ -53,7 +54,7 @@ export function seoCheck(slug, copy = 'test') {
   const site = [];
   if (!fs.existsSync(path.join(dir, 'sitemap.xml'))) site.push({level: 'medium', text: 'No sitemap.xml.', fix: 'Rebuild the site.'});
   if (!fs.existsSync(path.join(dir, 'robots.txt'))) site.push({level: 'medium', text: 'No robots.txt.', fix: 'Rebuild the site.'});
-  if (!spec.seo?.siteUrl) site.push({level: 'low', text: 'The site address for search engines is not set.', fix: `Set it under SEO settings (for now we use https://${slug}.codegreene.com).`});
+  if (!spec.seo?.siteUrl) site.push({level: 'low', text: 'The site address for search engines is not set.', fix: `Set it under SEO settings (for now we use https://${slug}.${BRAND_DOMAIN}).`});
   if (copy === 'live' && !spec.seo?.gaId) site.push({level: 'low', text: 'Google Analytics is not set.', fix: 'Paste your Google Analytics measurement ID (starts with G-) under SEO settings.'});
   const overall = pages.length ? Math.round(pages.reduce((a, p) => a + p.score, 0) / pages.length) : 0;
   return {copy, overall, site, pages, checkedAt: new Date().toISOString()};

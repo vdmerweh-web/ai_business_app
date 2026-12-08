@@ -3,6 +3,7 @@ import {db} from './db.js';
 import {isAppAdmin} from './staffcfg.js';
 import {getClient} from './clients.js';
 import * as S from './sites.js';
+import {brandSql, brandRowSql, clientInBrand} from './brand.js';
 import {copyPool, migrateCopy, pgConfigured} from './pgsites.js';
 import {modulesFor, setModule, moduleOn, moduleById, major} from './modules.js';
 import {validTz} from './timeutil.js';
@@ -17,7 +18,7 @@ const F = S.F;
 export function clientIdFor(req) {
   if (isAppAdmin(req.user)) {
     const id = +(req.query.clientId || req.body?.clientId || 0);
-    if (id) { if (!getClient(id)) throw err('No such client', 404); return id; }
+    if (id) { if (!getClient(id) || !clientInBrand(id)) throw err('No such client', 404); return id; }
   }
   if (!req.user.client_id) throw err('No client on this account', 403);
   return req.user.client_id;
@@ -33,9 +34,9 @@ const need = (site, mod) => { if (!moduleOn(site.client_id, mod)) throw err(`The
 export function sitesApiRoutes(r, {W}) {
   r.get('/sites', W(async (req, res) => {
     const admin = isAppAdmin(req.user);
-    const rows = admin && !req.query.clientId ? db.prepare('select * from sites order by client_id, id').all() : S.sitesForClient(clientIdFor(req));
+    const rows = admin && !req.query.clientId ? db.prepare(`select s.* from sites s join clients c on c.id=s.client_id where ${brandSql('c')} order by s.client_id, s.id`).all() : S.sitesForClient(clientIdFor(req));
     const out = {sites: rows.map(s => S.sitePublic(s, req.user)), ready: pgConfigured(), isAdmin: admin};
-    if (admin) out.clients = db.prepare('select id,name,slug,is_test,plan_id from clients order by is_test, name').all();
+    if (admin) out.clients = db.prepare(`select id,name,slug,is_test,plan_id from clients c where ${brandSql('c')} order by is_test, name`).all();
     res.json(out);
   }));
   r.post('/sites', W(async (req, res) => {
@@ -226,7 +227,7 @@ export function sitesApiRoutes(r, {W}) {
   r.get('/change-requests', W(async (req, res) => {
     const all = isAppAdmin(req.user) && !req.query.clientId;
     const rows = all
-      ? db.prepare('select cr.*, c.name client_name from change_requests cr join clients c on c.id=cr.client_id order by cr.id desc limit 200').all()
+      ? db.prepare(`select cr.*, c.name client_name from change_requests cr join clients c on c.id=cr.client_id where ${brandSql('c')} order by cr.id desc limit 200`).all()
       : db.prepare('select * from change_requests where client_id=? order by id desc limit 100').all(clientIdFor(req));
     res.json(rows);
   }));
@@ -240,6 +241,8 @@ export function sitesApiRoutes(r, {W}) {
   r.put('/change-requests/:id', W(async (req, res) => {
     if (!isAppAdmin(req.user)) throw err('Admins only', 403);
     const status = ['open', 'planned', 'done', 'declined'].includes(req.body?.status) ? req.body.status : 'open';
+    const cr = db.prepare('select client_id from change_requests where id=?').get(+req.params.id);
+    if (!cr || !clientInBrand(cr.client_id)) throw err('No such change request', 404);
     db.prepare("update change_requests set status=?, note=?, decided_by=?, decided_at=strftime('%Y-%m-%dT%H:%M:%fZ','now') where id=?").run(status, clip(req.body?.note, 1000), req.user.email, +req.params.id);
     res.json({ok: true});
   }));
@@ -253,7 +256,7 @@ export function sitesApiRoutes(r, {W}) {
   r.get('/mail-outbox', W(async (req, res) => {
     const all = isAppAdmin(req.user) && !req.query.clientId;
     const rows = all
-      ? db.prepare('select * from mail_outbox order by id desc limit 100').all()
+      ? db.prepare(`select * from mail_outbox where ${brandRowSql('client_id')} order by id desc limit 100`).all()
       : db.prepare('select * from mail_outbox where client_id=? order by id desc limit 100').all(clientIdFor(req));
     res.json(rows);
   }));

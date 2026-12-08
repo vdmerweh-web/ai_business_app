@@ -38,7 +38,7 @@ export default function Sites({me, path, go}) {
         <div role="tabpanel" id={'panel-' + tab} aria-labelledby={'tab-' + tab} className="mt-5">
           {tab === 'overview' && <Overview site={site} me={me} isAdmin={data.isAdmin} reload={load}/>}
           {tab === 'pages' && <Pages site={site}/>}
-          {tab === 'seo' && <Seo site={site}/>}
+          {tab === 'seo' && <Seo site={site} me={me}/>}
           {tab === 'modules' && <Modules site={site} isAdmin={data.isAdmin}/>}
           {tab === 'bookings' && <Bookings site={site}/>}
           {tab === 'blocks' && <Blocks site={site}/>}
@@ -83,11 +83,11 @@ export default function Sites({me, path, go}) {
         <h2 className="text-xl font-semibold flex items-center gap-2"><Plus size={20} aria-hidden/> Add a site</h2>
         <form onSubmit={submit} className="mt-4 grid gap-4 sm:grid-cols-2">
           <Field label="Site name" hint="Like “Sunny Bakery”."><input required value={form.name} onChange={e => setForm({...form, name: e.target.value})}/></Field>
-          <Field label="Address name" hint="Small letters, numbers and dashes. Later this becomes name.codegreene.com."><input required pattern="[a-z0-9][a-z0-9-]{1,38}[a-z0-9]" value={form.slug} onChange={e => setForm({...form, slug: e.target.value.toLowerCase()})}/></Field>
+          <Field label="Address name" hint={`Small letters, numbers and dashes. Later this becomes name.${me?.brand?.domain || 'codegreene.com'}.`}><input required pattern="[a-z0-9][a-z0-9-]{1,38}[a-z0-9]" value={form.slug} onChange={e => setForm({...form, slug: e.target.value.toLowerCase()})}/></Field>
           {data.isAdmin && (
             <Field label="For which client?" hint="Admins can add a site for any client.">
               <select value={form.clientId} onChange={e => setForm({...form, clientId: e.target.value})}>
-                <option value="">My own (Codegreene)</option>
+                <option value="">My own ({me?.brand?.name || 'Codegreene'})</option>
                 {data.clients.map(c => <option key={c.id} value={c.id}>{c.name}{c.is_test ? ' (test account)' : ''}</option>)}
               </select>
             </Field>

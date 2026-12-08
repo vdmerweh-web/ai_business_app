@@ -2,6 +2,7 @@
 // Never logs or undoes invoices, payments, or ledger entries.
 // Every allowed write must go through withLoggedWrite so the log is in the same transaction.
 import {db} from './db.js';
+import {brandRowSql} from './brand.js';
 import {isAppAdmin} from './staffcfg.js';
 import {currentPromptLogId} from './promptLog.js';
 
@@ -190,6 +191,7 @@ export function listChanges({clientId, entity, limit} = {}) {
   const where = [], p = [];
   if (clientId) { where.push('client_id=?'); p.push(+clientId); }
   if (entity) { where.push('entity=?'); p.push(assertEntity(entity)); }
+  where.push(brandRowSql('client_id'));
   p.push(n);
   const rows = db.prepare(`
     select * from change_log

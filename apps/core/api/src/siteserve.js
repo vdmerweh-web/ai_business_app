@@ -3,6 +3,7 @@
 //  - /s/<slug>/test/   test copy (only for people signed in to that client, or admins)
 //  - /_host/...        <slug>.codegreene.com once DNS points there (nginx forwards those hosts here)
 import fs from 'fs';
+import {slugInBrand} from './brand.js';
 import path from 'path';
 import {db} from './db.js';
 import {publicDir} from './sitefiles.js';
@@ -62,7 +63,7 @@ export function siteServeRoutes(app) {
   app.get(['/s/:slug', '/s/:slug/*'], (req, res) => {
     const slug = String(req.params.slug).toLowerCase();
     const site = db.prepare('select * from sites where slug=?').get(slug);
-    if (!site) return notFound(res, 'There is no site with that name.');
+    if (!site || !slugInBrand(slug)) return notFound(res, 'There is no site with that name.');
     let rest = req.params[0] || '';
     if (!req.path.endsWith('/') && !rest) return res.redirect(301, `/s/${slug}/`);
     let copy = 'live';

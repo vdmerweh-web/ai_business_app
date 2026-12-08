@@ -126,7 +126,7 @@ export default function Bobby({section, me, onMe}) {
           </div>
           {!grok && (
             <p role="status" className="mt-3 text-sm text-amber-900 bg-amber-50 rounded-lg px-3 py-2">
-              Live replies are not on yet. Planet Grid still needs to add a Grok API key (API means Application Programming Interface: a key that lets this app talk to Grok).
+              Live replies are not on yet. {me?.brand?.name || 'Our team'} still needs to add a Grok API key (API means Application Programming Interface: a key that lets this app talk to Grok).
             </p>
           )}
         </div>

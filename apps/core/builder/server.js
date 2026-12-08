@@ -24,7 +24,7 @@ function run(cmd, args, opts) {
   });
 }
 
-async function build({slug, copy, appUrl}) {
+async function build({slug, copy, appUrl, brandDomain}) {
   if (!/^[a-z0-9][a-z0-9-]{1,38}[a-z0-9]$/.test(slug) || !['live', 'test'].includes(copy)) throw new Error('bad site');
   if (!/^https?:\/\/[a-z0-9.:-]+$/i.test(appUrl || '')) throw new Error('bad app url');
   const copyDir = path.join(SITES, slug, copy);
@@ -35,7 +35,7 @@ async function build({slug, copy, appUrl}) {
   try {
     fs.cpSync(APP_DIR + '/template', projDir, {recursive: true});
     fs.symlinkSync(APP_DIR + '/node_modules', path.join(projDir, 'node_modules'));
-    generate({spec, copyDir, projDir, outDir, slug, copy, appUrl});
+    generate({spec, copyDir, projDir, outDir, slug, copy, appUrl, brandDomain});
     const t0 = Date.now();
     await run(process.execPath, [APP_DIR + '/node_modules/astro/astro.js', 'build', '--root', projDir, '--silent'], {cwd: projDir, env: {...process.env, ASTRO_TELEMETRY_DISABLED: '1', NODE_OPTIONS: '--max-old-space-size=320'}});
     // Swap the new build in. The old build output is only a build result and can be rebuilt any time.

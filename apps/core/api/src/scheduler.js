@@ -4,6 +4,7 @@
 // - A failed job is retried, then flagged to Grid.
 // - Every run is written to the central run log (sched_runs).
 import {db} from './db.js';
+import {brandSql, brandRowSql, clientInBrand} from './brand.js';
 import {tzParts, zonedToUtc, validTz} from './timeutil.js';
 
 const err = (m, s = 400) => Object.assign(new Error(m), {status: s});
@@ -144,9 +145,9 @@ export function startScheduler() {
 export function schedulerRoutes(r, {W, clientIdFor, isAdmin}) {
   r.get('/scheduler/jobs', W(async (req, res) => {
     const all = isAdmin(req.user) && !req.query.clientId;
-    const jobs = all ? db.prepare('select j.*, c.name client_name from sched_jobs j join clients c on c.id=j.client_id order by j.id desc limit 300').all()
+    const jobs = all ? db.prepare(`select j.*, c.name client_name from sched_jobs j join clients c on c.id=j.client_id where ${brandSql('c')} order by j.id desc limit 300`).all()
       : db.prepare('select * from sched_jobs where client_id=? order by id desc limit 200').all(clientIdFor(req));
-    const runs = all ? db.prepare('select r.*, c.name client_name from sched_runs r left join clients c on c.id=r.client_id order by r.id desc limit 200').all()
+    const runs = all ? db.prepare(`select r.*, c.name client_name from sched_runs r left join clients c on c.id=r.client_id where ${brandRowSql('r.client_id')} order by r.id desc limit 200`).all()
       : db.prepare('select * from sched_runs where client_id=? order by id desc limit 100').all(clientIdFor(req));
     const cid = all ? null : clientIdFor(req);
     res.json({jobs: jobs.map(j => ({...jobPublic(j), clientName: j.client_name})), runs, kinds: KINDS, workers: WORKERS, running: running.size,
@@ -159,7 +160,7 @@ export function schedulerRoutes(r, {W, clientIdFor, isAdmin}) {
   }));
   r.post('/scheduler/jobs/:id/:action', W(async (req, res) => {
     const job = db.prepare('select * from sched_jobs where id=?').get(+req.params.id);
-    if (!job || (!isAdmin(req.user) && job.client_id !== req.user.client_id)) throw err('No such job', 404);
+    if (!job || (!isAdmin(req.user) && job.client_id !== req.user.client_id) || !clientInBrand(job.client_id)) throw err('No such job', 404);
     const a = req.params.action;
     if (a === 'pause') db.prepare("update sched_jobs set status='paused' where id=? and status in ('active','flagged')").run(job.id);
     else if (a === 'resume') db.prepare("update sched_jobs set status='active', attempts=0, next_run_at=max(coalesce(next_run_at,0), ?) where id=? and status in ('paused','flagged')").run(Date.now(), job.id);

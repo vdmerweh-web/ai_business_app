@@ -137,8 +137,8 @@ function readBlocks(dir) {
 }
 
 // Write a complete Astro project for one copy into projDir. Returns extra files to drop into the output.
-export function generate({spec, copyDir, projDir, outDir, slug, copy, appUrl}) {
-  const siteUrl = spec.seo?.siteUrl || `https://${slug}.codegreene.com`;
+export function generate({spec, copyDir, projDir, outDir, slug, copy, appUrl, brandDomain}) {
+  const siteUrl = spec.seo?.siteUrl || `https://${slug}.${/^[a-z0-9.-]+$/.test(brandDomain || '') ? brandDomain : 'codegreene.com'}`;
   const ctx = {slug, copy, appUrl, siteUrl, blocks: readBlocks(copyDir)};
   fs.mkdirSync(path.join(projDir, 'src', 'pages'), {recursive: true});
   fs.mkdirSync(path.join(projDir, 'src', 'data'), {recursive: true});

@@ -3,7 +3,7 @@ import {ChevronDown, Plus, Check, Building2, Globe} from 'lucide-react';
 import {api, post} from './lib.js';
 import Hint from './Hint.jsx';
 
-// Workspace switcher. Admin mode only inside Codegreene and Planet Grid; every site is client mode.
+// Workspace switcher. Admin mode only inside this app's own business (Codegreene or Planet Grid); every site is client mode.
 export default function Workspace({me}) {
   const [open, setOpen] = useState(false);
   const [data, setData] = useState(null);
@@ -40,7 +40,7 @@ export default function Workspace({me}) {
       </button>
       {open && (
         <div id="ws-panel" role="region" aria-label="Workspaces" className="rise mt-2 rounded-xl bg-white text-slate-900 p-3 shadow-lg ring-1 ring-black/10 text-sm">
-          <p className="text-xs text-slate-600">Admin mode<Hint term="Admin mode" meaning="You can see and manage every client and the platform settings."/> is only inside Codegreene and Planet Grid. Inside a site you see what the client sees (client mode).</p>
+          <p className="text-xs text-slate-600">Admin mode<Hint term="Admin mode" meaning="You can see and manage every client and the platform settings."/> is only inside {me.brand?.name || 'this business'}. Inside a site you see what the client sees (client mode).</p>
           {!data && !msg && <p role="status" className="mt-2">Loading…</p>}
           {data && (
             <ul className="mt-2 flex flex-col gap-1 max-h-72 overflow-auto">
@@ -66,7 +66,7 @@ export default function Workspace({me}) {
               <label className="grid gap-1"><span className="font-medium">Address name</span>
                 <input required pattern="[a-z0-9][a-z0-9-]{1,38}[a-z0-9]" value={form.slug} onChange={e => setForm({...form, slug: e.target.value, slugTouched: true})} aria-describedby="ws-slug-h" className="min-h-11 rounded-lg border border-slate-300 px-2 font-mono"/>
                 <span id="ws-slug-h" className="text-xs text-slate-600">Small letters, numbers and dashes, like sunny-bakery.</span></label>
-              {data?.isStaff && <label className="grid gap-1"><span className="font-medium">Belongs to</span>
+              {data?.isStaff && Object.keys(data.orgs || {}).length > 1 && <label className="grid gap-1"><span className="font-medium">Belongs to</span>
                 <select value={form.org || ws.org} onChange={e => setForm({...form, org: e.target.value})} className="min-h-11 rounded-lg border border-slate-300 px-2">
                   {Object.entries(data.orgs).map(([k, v]) => <option key={k} value={k}>{v}</option>)}
                 </select></label>}

@@ -1,6 +1,7 @@
 // Public endpoints used by the module tags on client sites (<pg-contact-form>, <pg-funnel>, <pg-booking>).
 // No cookies, no sign-in. CORS is open because sites live on other addresses.
 import rateLimit from 'express-rate-limit';
+import {slugInBrand} from './brand.js';
 import {db} from './db.js';
 import {copyRow} from './sites.js';
 import {copyPool, migrateCopy} from './pgsites.js';
@@ -18,7 +19,7 @@ async function ctx(req, moduleId) {
   const copy = req.params.copy === 'test' ? 'test' : req.params.copy === 'live' ? 'live' : null;
   if (!copy) throw err('Bad copy', 404);
   const site = db.prepare('select * from sites where slug=?').get(slug);
-  if (!site) throw err('No such site', 404);
+  if (!site || !slugInBrand(slug)) throw err('No such site', 404);
   if (!moduleOn(site.client_id, moduleId)) throw err(`${moduleById(moduleId)?.name || moduleId} is off for this site`, 403);
   const row = copyRow(site.id, copy);
   await migrateCopy(row);

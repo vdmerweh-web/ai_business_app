@@ -1,5 +1,6 @@
 // Flags for Grid, test client accounts, and the admin Platform page.
 import crypto from 'crypto';
+import {brandSql, brandRowSql} from './brand.js';
 import fs from 'fs';
 import path from 'path';
 import {db} from './db.js';
@@ -56,7 +57,7 @@ export function seedTestClients() {
 }
 
 export function platformRoutes(r, {W}) {
-  r.get('/platform/flags', W(async (req, res) => res.json(db.prepare('select f.*, c.name client_name from flags f left join clients c on c.id=f.client_id order by f.id desc limit 200').all())));
+  r.get('/platform/flags', W(async (req, res) => res.json(db.prepare(`select f.*, c.name client_name from flags f left join clients c on c.id=f.client_id where ${brandRowSql('f.client_id')} order by f.id desc limit 200`).all())));
   r.post('/platform/flags/:id/resolve', W(async (req, res) => {
     db.prepare("update flags set resolved_at=strftime('%Y-%m-%dT%H:%M:%fZ','now') where id=?").run(+req.params.id);
     res.json({ok: true});
@@ -64,7 +65,7 @@ export function platformRoutes(r, {W}) {
   r.get('/platform/reserved-names', W(async (req, res) => res.json(reservedList())));
   r.get('/platform/storage', W(async (req, res) => {
     const out = [];
-    for (const c of db.prepare('select id,name,plan_id,is_test from clients order by name').all()) out.push({client: c, ...(await storageFor(c.id))});
+    for (const c of db.prepare(`select id,name,plan_id,is_test from clients c where ${brandSql('c')} order by name`).all()) out.push({client: c, ...(await storageFor(c.id))});
     res.json(out);
   }));
 }

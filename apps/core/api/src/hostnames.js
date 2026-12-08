@@ -2,12 +2,13 @@
 // Names already used in DNS (or seen in certificate logs) are reserved so a client can never take them.
 // Built from a read-only check on 25 Nov 2026 (dig + crt.sh); see reserved-names.json.
 import fs from 'fs';
+import {BRAND_DOMAIN, slugInBrand} from './brand.js';
 import path from 'path';
 import {fileURLToPath} from 'url';
 import {db} from './db.js';
 
 const here = path.dirname(fileURLToPath(import.meta.url));
-export const BASE_DOMAINS = String(process.env.SITE_BASE_DOMAINS || 'codegreene.com,planet-grid.com').split(',').map(s => s.trim().toLowerCase()).filter(Boolean);
+export const BASE_DOMAINS = String(process.env.SITE_BASE_DOMAINS || BRAND_DOMAIN).split(',').map(s => s.trim().toLowerCase()).filter(Boolean);
 
 export function loadReserved() {
   const j = JSON.parse(fs.readFileSync(path.join(here, 'reserved-names.json'), 'utf8'));
@@ -27,13 +28,13 @@ export function reservedList() {
 export function siteSlugForHost(host) {
   host = String(host || '').toLowerCase().replace(/:\d+$/, '');
   const custom = db.prepare('select slug from sites where custom_domain=?').get(host);
-  if (custom) return custom.slug;
+  if (custom) return slugInBrand(custom.slug) ? custom.slug : null;
   for (const d of BASE_DOMAINS) {
     if (!host.endsWith('.' + d)) continue;
     const label = host.slice(0, -(d.length + 1));
     if (!/^[a-z0-9][a-z0-9-]{1,38}[a-z0-9]$/.test(label) || isReserved(label)) return null;
     const s = db.prepare('select slug from sites where slug=?').get(label);
-    return s ? s.slug : null;
+    return s && slugInBrand(s.slug) ? s.slug : null;
   }
   return null;
 }

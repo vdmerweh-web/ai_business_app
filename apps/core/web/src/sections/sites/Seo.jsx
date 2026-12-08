@@ -5,7 +5,7 @@ import Hint from '../../Hint.jsx';
 import {Card, Btn, Field, Msg, Badge, useAction, put} from '../../ui.jsx';
 
 const tone = n => n >= 85 ? 'green' : n >= 60 ? 'amber' : 'red';
-export default function Seo({site}) {
+export default function Seo({site, me}) {
   const [spec, setSpec] = useState(null);
   const [check, setCheck] = useState(null);
   const [copy, setCopy] = useState('test');
@@ -44,7 +44,7 @@ export default function Seo({site}) {
         <h2 className="text-xl font-semibold">SEO settings</h2>
         <p className="text-sm text-slate-600">Every page already gets a title, description, main address (canonical), share tags for Facebook and X, structured data, a sitemap and a robots file. The test copy is always hidden from Google.</p>
         <div className="mt-4 grid gap-3 sm:grid-cols-2">
-          <Field label="Site address for Google" hint="Like https://sunnybakery.co.za. Leave empty to use the codegreene.com address."><input value={seo.siteUrl || ''} onChange={e => set('siteUrl', e.target.value)}/></Field>
+          <Field label="Site address for Google" hint="Like https://sunnybakery.co.za. Leave empty to use the {me?.brand?.domain || 'codegreene.com'} address."><input value={seo.siteUrl || ''} onChange={e => set('siteUrl', e.target.value)}/></Field>
           <Field label="Kind of business" hint="Used in structured data (JSON-LD), which helps Google understand you."><select value={seo.type || 'LocalBusiness'} onChange={e => set('type', e.target.value)}><option value="LocalBusiness">Local business (a shop or service in one area)</option><option value="Organization">Organisation</option></select></Field>
           <Field label="Business name"><input value={seo.business?.name || ''} onChange={e => setB('name', e.target.value)}/></Field>
           <Field label="Phone"><input value={seo.business?.phone || ''} onChange={e => setB('phone', e.target.value)}/></Field>
