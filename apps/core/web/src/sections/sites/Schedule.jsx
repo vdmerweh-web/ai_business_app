@@ -24,12 +24,12 @@ export function JobsPanel({site, clientId, isAdmin, all}) {
     <div className="grid gap-5">
       <Card>
         <h2 className="text-xl font-semibold flex items-center gap-2"><Clock size={20} aria-hidden/> Jobs</h2>
-        <p className="text-sm text-slate-600">Jobs run by themselves at set times. At most {d.workers} run at once. Jobs set for the same time are spread out a little so they do not all start together. If a job fails, it tries again, then tells Grid.{d.usedToday && <> Today: {d.usedToday.runs} runs{caps ? ` of ${caps.max_jobs_per_day}` : ''}, R{(+d.usedToday.zar).toFixed(2)} AI credits{caps ? ` of R${caps.max_ai_zar_per_day}` : ''}.</>}</p>
+        <p className="text-sm text-slate-600">Jobs run by themselves at set times. At most {d.workers} run at once. Jobs set for the same time are spread out a little so they do not all start together. If a job fails, it tries again, then tells Grok Bot.{d.usedToday && <> Today: {d.usedToday.runs} runs{caps ? ` of ${caps.max_jobs_per_day}` : ''}, R{(+d.usedToday.zar).toFixed(2)} AI credits{caps ? ` of R${caps.max_ai_zar_per_day}` : ''}.</>}</p>
         {jobs.length ? <ul className="mt-3 divide-y divide-slate-100">{jobs.map(j => (
           <li key={j.id} className="py-3 flex flex-wrap items-center gap-2">
             <div className="min-w-0 flex-1">
               <p className="font-medium">{j.title || d.kinds[j.kind]} <Badge tone={tone(j.status)}>{j.status}</Badge></p>
-              <p className="text-sm text-slate-600">{all && j.clientName ? j.clientName + ' · ' : ''}{j.schedule} ({j.tz}){j.nextRunAt && j.status === 'active' ? ` · next: ${when(j.nextRunAt)}` : ''}{j.jitterMinutes ? ` · spread by ${j.jitterMinutes} min` : ''}{j.createdBy === 'bobby' ? ' · made by Bobby' : ''}</p>
+              <p className="text-sm text-slate-600">{all && j.clientName ? j.clientName + ' · ' : ''}{j.schedule} ({j.tz}){j.nextRunAt && j.status === 'active' ? ` · next: ${when(j.nextRunAt)}` : ''}{j.jitterMinutes ? ` · spread by ${j.jitterMinutes} min` : ''}{j.createdBy === 'bobby' ? ' · made by Bobby Bot' : ''}</p>
               {j.lastError && <p className="text-sm text-red-800">Last problem: {j.lastError}</p>}
             </div>
             <div className="flex flex-wrap gap-1">
@@ -43,13 +43,13 @@ export function JobsPanel({site, clientId, isAdmin, all}) {
       </Card>
       {!all && <Card>
         <h2 className="text-xl font-semibold flex items-center gap-2"><Plus size={20} aria-hidden/> Add a job</h2>
-        <p className="text-sm text-slate-600">You can also just ask Bobby, like “Every Monday at 8, check my site's SEO.”</p>
+        <p className="text-sm text-slate-600">You can also just ask Bobby Bot, like “Every Monday at 8, check my site's SEO.”</p>
         <form onSubmit={add} className="mt-3 grid gap-3 sm:grid-cols-2">
           <Field label="What to do"><select value={f.kind} onChange={e => setF({...f, kind: e.target.value})}>{Object.entries(d.kinds).filter(([k]) => site || !['build_site', 'reset_test', 'seo_check'].includes(k)).map(([k, v]) => <option key={k} value={k}>{v}</option>)}</select></Field>
           <Field label="Name (optional)"><input value={f.title} onChange={e => setF({...f, title: e.target.value})}/></Field>
           <Field label="When" hint={'Like "daily 06:00", "weekly mon 08:30", "once 2026-12-24 09:00", "hourly", "every 30 min" or "now".'}><input required value={f.schedule} onChange={e => setF({...f, schedule: e.target.value})}/></Field>
           <Field label="Time zone (optional)" hint="Leave empty to use your normal time zone."><input value={f.tz} onChange={e => setF({...f, tz: e.target.value})}/></Field>
-          {f.kind === 'bobby_task' && <div className="sm:col-span-2"><Field label="What should Bobby do?" hint="This uses AI credits each time."><textarea required rows={3} value={f.prompt} onChange={e => setF({...f, prompt: e.target.value})}/></Field></div>}
+          {f.kind === 'bobby_task' && <div className="sm:col-span-2"><Field label="What should Bobby Bot do?" hint="This uses AI credits each time."><textarea required rows={3} value={f.prompt} onChange={e => setF({...f, prompt: e.target.value})}/></Field></div>}
           <div className="sm:col-span-2"><Btn type="submit" busy={a.busy}>Add job</Btn></div>
         </form>
       </Card>}

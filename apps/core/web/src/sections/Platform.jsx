@@ -13,7 +13,7 @@ function Flags() {
   const load = () => api('/platform/flags').then(setRows);
   useEffect(() => { load(); }, []);
   if (!rows) return <p role="status">Loading…</p>;
-  return <Card><h2 className="text-xl font-semibold flex items-center gap-2"><Flag size={20} aria-hidden/> Flags</h2><p className="text-sm text-slate-600">Problems that were sent to Grid: failed jobs, bad bot messages, space warnings.</p>
+  return <Card><h2 className="text-xl font-semibold flex items-center gap-2"><Flag size={20} aria-hidden/> Flags</h2><p className="text-sm text-slate-600">Problems that were sent to Grok Bot: failed jobs, bad bot messages, space warnings.</p>
     {rows.length ? <ul className="mt-3 divide-y divide-slate-100 text-sm">{rows.map(f => <li key={f.id} className="py-2 flex flex-wrap gap-2 items-center"><Badge tone={f.resolved_at ? 'green' : 'red'}>{f.resolved_at ? 'sorted' : 'open'}</Badge><span className="text-slate-600">{when(f.created_at)} · {f.source}{f.client_name ? ' · ' + f.client_name : ''}</span><span className="basis-full sm:basis-auto flex-1">{f.text}</span>{!f.resolved_at && <Btn kind="plain" busy={a.busy} onClick={() => a.run(() => post(`/platform/flags/${f.id}/resolve`).then(load))}>Mark sorted</Btn>}</li>)}</ul> : <p className="mt-3 text-sm">No flags.</p>}<Msg msg={a.msg}/></Card>;
 }
 function Hooks() {
@@ -22,11 +22,11 @@ function Hooks() {
   useEffect(() => { load(); }, []);
   if (!d) return <p role="status">Loading…</p>;
   return <div className="grid gap-5">
-    <Card><h2 className="text-xl font-semibold flex items-center gap-2"><Network size={20} aria-hidden/> Admin and Grid messages</h2>
+    <Card><h2 className="text-xl font-semibold flex items-center gap-2"><Network size={20} aria-hidden/> Admin Bot and Grok Bot messages</h2>
       <p className="text-sm text-slate-600">Bots send each other signed messages through webhooks<Hint term="Webhook" meaning="A web address one program calls to tell another program something happened."/>. Each message is signed with a secret key (HMAC<Hint term="HMAC" meaning="Hash-based Message Authentication Code: a stamp that proves who sent a message and that nobody changed it."/>), so fakes are turned away.</p>
-      <p className="mt-2 text-sm">Secrets set: <strong>{d.configured ? 'yes' : 'no'}</strong> · Send to Admin by web address: {d.adminOut ? 'yes' : 'no (Admin reads its inbox)'} · Send to Grid by web address: {d.gridOut ? 'yes' : 'no (Grid reads its inbox)'}</p>
+      <p className="mt-2 text-sm">Secrets set: <strong>{d.configured ? 'yes' : 'no'}</strong> · Send to Admin Bot by web address: {d.adminOut ? 'yes' : 'no (Admin Bot reads its inbox)'} · Send to Grok Bot by web address: {d.gridOut ? 'yes' : 'no (Grok Bot reads its inbox)'}</p>
       <form className="mt-3 grid gap-3 sm:grid-cols-[10rem_1fr_auto] items-end" onSubmit={e => { e.preventDefault(); a.run(() => post('/platform/hooks/send', {to, text}).then(() => { setText(''); load(); }), 'Queued.'); }}>
-        <Field label="To"><select value={to} onChange={e => setTo(e.target.value)}><option value="grid">Grid</option><option value="admin">Admin</option></select></Field>
+        <Field label="To"><select value={to} onChange={e => setTo(e.target.value)}><option value="grid">Grok Bot</option><option value="admin">Admin Bot</option></select></Field>
         <Field label="Message"><input required value={text} onChange={e => setText(e.target.value)}/></Field>
         <Btn type="submit" busy={a.busy}><Send size={16} aria-hidden/>Send</Btn>
       </form><Msg msg={a.msg}/>
@@ -50,9 +50,9 @@ function Changes() {
   const load = () => api('/change-requests').then(setRows);
   useEffect(() => { load(); }, []);
   if (!rows) return <p role="status">Loading…</p>;
-  return <Card><h2 className="text-xl font-semibold flex items-center gap-2"><MessageSquarePlus size={20} aria-hidden/> Module change requests</h2><p className="text-sm text-slate-600">Bobby cannot change shared module code. When a client or Bobby wants a change, it lands here for you to decide.</p>
+  return <Card><h2 className="text-xl font-semibold flex items-center gap-2"><MessageSquarePlus size={20} aria-hidden/> Module change requests</h2><p className="text-sm text-slate-600">Bobby Bot cannot change shared module code. When a client or Bobby Bot wants a change, it lands here for you to decide.</p>
     {rows.length ? <ul className="mt-3 divide-y divide-slate-100">{rows.map(c => <li key={c.id} className="py-3 text-sm">
-      <p><Badge tone={tone(c.status)}>{c.status}</Badge> <strong>{c.client_name}</strong>{c.module_id ? ` · ${c.module_id}` : ''} · {c.via === 'bobby' ? 'Bobby' : c.requested_by} · {when(c.created_at)}</p>
+      <p><Badge tone={tone(c.status)}>{c.status}</Badge> <strong>{c.client_name}</strong>{c.module_id ? ` · ${c.module_id}` : ''} · {c.via === 'bobby' ? 'Bobby Bot' : c.requested_by} · {when(c.created_at)}</p>
       <p className="mt-1">{c.text}</p>
       <div className="mt-2 flex flex-wrap gap-2 items-end"><Field label="Reply"><input value={notes[c.id] ?? c.note ?? ''} onChange={e => setNotes({...notes, [c.id]: e.target.value})}/></Field>
         {['planned', 'done', 'declined'].map(s => <Btn key={s} kind="plain" busy={a.busy} onClick={() => a.run(() => put(`/change-requests/${c.id}`, {status: s, note: notes[c.id] ?? c.note ?? ''}).then(load))}>{s === 'planned' ? 'Plan it' : s === 'done' ? 'Done' : 'Say no'}</Btn>)}</div>

@@ -2,10 +2,10 @@
 // and only sees Bobby, Web, CRM and Scott. Emails and agent lists come from env
 // vars (not from a hard-coded domain name).
 const KNOWN = {
-  grid: {id: 'grid', name: 'Grid', description: 'The Grid helper in this app. Admins can talk to Grid here.'},
-  admin: {id: 'admin', name: 'Admin', description: 'The Admin helper, used for server and site work.'},
-  bobby: {id: 'bobby', name: 'Bobby', description: 'The in-app helper: manager, worker, project helper and data helper.'},
-  scott: {id: 'scott', name: 'Scott', description: 'The helper for the public site. He will book calendar times and send information emails.'},
+  grid: {id: 'grid', name: 'Grok Bot', description: 'The Grok Bot helper in this app. Admins can talk to Grok Bot here.'},
+  admin: {id: 'admin', name: 'Admin Bot', description: 'The Admin Bot helper, used for server and site work.'},
+  bobby: {id: 'bobby', name: 'Bobby Bot', description: 'The in-app helper: manager, worker, project helper and data helper.'},
+  scott: {id: 'scott', name: 'Scott Bot', description: 'The helper for the public site. He will book calendar times and send information emails.'},
 };
 
 function splitList(v) {
@@ -49,3 +49,10 @@ export function agentsPublic() {
 }
 
 export const CLIENT_MENU_IDS = ['bobby', 'web', 'crm', 'scott'];
+
+// Display names for the bots (Hannes, 8 Dec 2026): Bobby -> "Bobby Bot". A client who renamed their
+// helper keeps their own name. Stored values and ids are not changed.
+export function botName(stored) {
+  const n = String(stored || '').trim();
+  return !n || n === 'Bobby' ? 'Bobby Bot' : n;
+}

@@ -5,7 +5,7 @@ import path from 'path';
 import {db} from './db.js';
 import {FEATURES, FEATURE_IDS, CLIENT_DEFAULTS, STAFF_DEFAULTS} from './features.js';
 import {creditsFromLog, monthKey as logMonth} from './promptLog.js';
-import {isAppAdmin} from './staffcfg.js';
+import {isAppAdmin, botName} from './staffcfg.js';
 
 const BACKUP_DIR = process.env.BACKUP_DIR || '/backups';
 const DEMO_EMAIL = 'amy@sunrisebakery.test';
@@ -86,7 +86,7 @@ export function setFeatures(clientId, ids) {
   tx();
 }
 
-export function upsertClient({slug, name, domain, site_url, agent_name = 'Bobby', credit_allowance_zar = 100, zar_per_usd}) {
+export function upsertClient({slug, name, domain, site_url, agent_name = 'Bobby Bot', credit_allowance_zar = 100, zar_per_usd}) {
   const rate = zar_per_usd == null ? +(process.env.XAI_ZAR_PER_USD || 17.5) : +zar_per_usd;
   db.prepare(`
     insert into clients(slug, name, domain, site_url, agent_name, credit_allowance_zar, zar_per_usd)
@@ -128,7 +128,7 @@ export function clientPublic(client, user) {
     name: client.name,
     domain: client.domain,
     siteUrl: client.site_url,
-    agentName: client.agent_name || 'Bobby',
+    agentName: botName(client.agent_name),
     features,
     credits,
     welcomeSeen: !!user.welcome_seen,

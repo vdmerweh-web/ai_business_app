@@ -22,7 +22,7 @@ export default function Seo({site, me}) {
     <div className="grid gap-5">
       <Card>
         <h2 className="text-xl font-semibold flex items-center gap-2"><Search size={20} aria-hidden/> Page check</h2>
-        <p className="text-sm text-slate-600">SEO<Hint term="SEO" meaning="Search Engine Optimization: making your site easy for Google to find and show."/> score for each page, out of 100, with what to fix. Bobby can run this too.</p>
+        <p className="text-sm text-slate-600">SEO<Hint term="SEO" meaning="Search Engine Optimization: making your site easy for Google to find and show."/> score for each page, out of 100, with what to fix. Bobby Bot can run this too.</p>
         <div className="mt-3 flex gap-2">
           <Btn kind={copy === 'test' ? 'main' : 'plain'} busy={a.busy} onClick={() => run('test')}>Check test copy</Btn>
           <Btn kind={copy === 'live' ? 'main' : 'plain'} busy={a.busy} onClick={() => run('live')}>Check live copy</Btn>

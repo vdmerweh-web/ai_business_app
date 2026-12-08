@@ -22,9 +22,9 @@ function PageFor(section) {
   if (section.id === 'web') return Sites;
   if (section.id === 'crm') return Crm;
   if (section.id === 'platform') return Platform;
-  if (section.id === 'admin' && section.connected) return function AdminChat() { return <Chat section="server-admin" bot="Admin"/> };
-  if (section.id === 'grid' && section.connected) return function GridChat() { return <Chat section="grid" bot="Grid"/> };
-  if (section.id === 'scott' && section.connected) return function ScottChat() { return <Chat section="scott" bot="Scott"/> };
+  if (section.id === 'admin' && section.connected) return function AdminChat() { return <Chat section="server-admin" bot="Admin Bot"/> };
+  if (section.id === 'grid' && section.connected) return function GridChat() { return <Chat section="grid" bot="Grok Bot"/> };
+  if (section.id === 'scott' && section.connected) return function ScottChat() { return <Chat section="scott" bot="Scott Bot"/> };
   if (section.id === 'grid' || section.id === 'admin' || (section.id === 'scott' && section.agent)) return AgentChat;
   return ComingSoon;
 }
@@ -66,7 +66,7 @@ export default function App() {
 
   const cur = sections.find(s => path === '/' + s.id || path.startsWith('/' + s.id + '/')) || sections[0];
   const P = cur && {Page: PageFor(cur)};
-  const agentName = me?.client?.agentName || 'Bobby';
+  const agentName = me?.client?.agentName || 'Bobby Bot';
   useTitle(cur ? `${cur.id === 'bobby' ? agentName : cur.name} · ${me?.client?.name || 'App'}` : 'App');
 
   if (me === undefined) {

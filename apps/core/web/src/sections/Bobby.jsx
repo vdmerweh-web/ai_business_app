@@ -16,7 +16,7 @@ export default function Bobby({section, me, onMe}) {
   const end = useRef(null);
   const inp = useRef(null);
 
-  const agent = status?.client?.agentName || me?.client?.agentName || 'Bobby';
+  const agent = status?.client?.agentName || me?.client?.agentName || 'Bobby Bot';
   const credits = status?.client?.credits;
   const siteUrl = status?.client?.siteUrl || me?.client?.siteUrl;
   const grok = status?.grokConfigured;

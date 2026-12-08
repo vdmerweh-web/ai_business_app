@@ -20,7 +20,7 @@ export default function Overview({site, isAdmin, reload}) {
       {['test', 'live'].map(copy => (
         <Card key={copy}>
           <h2 className="text-xl font-semibold">{copy === 'test' ? 'Test copy' : 'Live copy'} <Badge tone={site.copies[copy]?.build === 'ok' ? 'green' : site.copies[copy]?.build === 'failed' ? 'red' : 'amber'}>{site.copies[copy]?.build || 'new'}</Badge></h2>
-          <p className="mt-1 text-sm text-slate-600">{copy === 'test' ? 'Only you can see this. Bobby makes changes here. Search engines are told not to list it.' : 'What visitors see. It only changes when a publish is approved.'}</p>
+          <p className="mt-1 text-sm text-slate-600">{copy === 'test' ? 'Only you can see this. Bobby Bot makes changes here. Search engines are told not to list it.' : 'What visitors see. It only changes when a publish is approved.'}</p>
           {site.copies[copy]?.builtAt && <p className="mt-1 text-sm">Last built: {when(site.copies[copy].builtAt)}</p>}
           {site.copies[copy]?.buildError && <p className="mt-1 text-sm text-red-800">Build problem: {site.copies[copy].buildError}</p>}
           {isAdmin && site.copies[copy]?.database && <p className="mt-1 text-xs text-slate-500">Database: <code>{site.copies[copy].database}</code></p>}
@@ -34,10 +34,10 @@ export default function Overview({site, isAdmin, reload}) {
       <Card>
         <h2 className="text-xl font-semibold flex items-center gap-2"><Rocket size={20} aria-hidden/> Publish test to live</h2>
         <p className="mt-1 text-sm text-slate-600">Copies the test pages and client blocks over the live copy. Data (messages, bookings) is never copied this way.</p>
-        {site.blocksChanged && <p className="mt-2 text-sm text-amber-900">This change includes a client block, so Hannes or Grid must also give an OK.</p>}
+        {site.blocksChanged && <p className="mt-2 text-sm text-amber-900">This change includes a client block, so Hannes or Grok Bot must also give an OK.</p>}
         {pends.length > 0 && <ul className="mt-3 grid gap-3">{pends.map(pend => (
           <li key={pend.id} className="rounded-xl bg-amber-50 p-4 ring-1 ring-amber-600/20">
-            <p className="font-medium">{pend.scope ? <>One part only: {pend.scope.label} <span className="text-slate-600 font-normal">(page {pend.scope.page === 'index' ? 'Home' : pend.scope.page})</span></> : 'Whole site'} · waiting for OK{pend.via === 'bobby' ? ' (asked by Bobby)' : ''}</p>
+            <p className="font-medium">{pend.scope ? <>One part only: {pend.scope.label} <span className="text-slate-600 font-normal">(page {pend.scope.page === 'index' ? 'Home' : pend.scope.page})</span></> : 'Whole site'} · waiting for OK{pend.via === 'bobby' ? ' (asked by Bobby Bot)' : ''}</p>
             {pend.note && <p className="text-sm mt-1">“{pend.note}”</p>}
             <p className="text-sm mt-1">Client OK: {pend.clientOk ? 'yes' : 'not yet'}{pend.needsAdmin && <> · Admin OK: {pend.adminOk ? 'yes' : 'not yet'}</>}</p>
             <div className="mt-3 flex flex-wrap gap-2">

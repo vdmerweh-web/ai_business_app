@@ -49,13 +49,13 @@ export default function Modules({site, isAdmin}) {
       {mods.find(m => m.id === 'funnel')?.enabled && <FormsFunnels site={site} kind="funnels"/>}
       <Card>
         <h2 className="text-xl font-semibold flex items-center gap-2"><MessageSquarePlus size={20} aria-hidden/> Ask for a module change</h2>
-        <p className="text-sm text-slate-600">Want a module to work differently? Tell us here. We decide if it should change for everyone. Bobby can log these for you too. Need something just for you? Ask Bobby for a client block instead.</p>
+        <p className="text-sm text-slate-600">Want a module to work differently? Tell us here. We decide if it should change for everyone. Bobby Bot can log these for you too. Need something just for you? Ask Bobby Bot for a client block instead.</p>
         <form className="mt-3 grid gap-3 sm:grid-cols-[12rem_1fr_auto] items-end" onSubmit={e => { e.preventDefault(); a.run(() => post('/change-requests' + q, {text, module: mod || undefined, clientId: isAdmin ? site.clientId : undefined}).then(() => { setText(''); load(); }), 'Sent. Thank you!'); }}>
           <Field label="Module"><select value={mod} onChange={e => setMod(e.target.value)}><option value="">Not sure</option>{mods.map(m => <option key={m.id} value={m.id}>{m.name}</option>)}</select></Field>
           <Field label="What should change?"><input required minLength={5} value={text} onChange={e => setText(e.target.value)}/></Field>
           <Btn type="submit" busy={a.busy}>Send</Btn>
         </form>
-        {crs.length > 0 && <ul className="mt-4 text-sm divide-y divide-slate-100">{crs.map(c => <li key={c.id} className="py-2"><Badge tone={c.status === 'done' ? 'green' : c.status === 'declined' ? 'red' : 'amber'}>{c.status}</Badge> {c.module_id ? `[${c.module_id}] ` : ''}{c.text} <span className="text-slate-500">· by {c.via === 'bobby' ? 'Bobby' : c.requested_by}</span>{c.note ? <span className="block text-slate-600">Reply: {c.note}</span> : null}</li>)}</ul>}
+        {crs.length > 0 && <ul className="mt-4 text-sm divide-y divide-slate-100">{crs.map(c => <li key={c.id} className="py-2"><Badge tone={c.status === 'done' ? 'green' : c.status === 'declined' ? 'red' : 'amber'}>{c.status}</Badge> {c.module_id ? `[${c.module_id}] ` : ''}{c.text} <span className="text-slate-500">· by {c.via === 'bobby' ? 'Bobby Bot' : c.requested_by}</span>{c.note ? <span className="block text-slate-600">Reply: {c.note}</span> : null}</li>)}</ul>}
       </Card>
     </div>
   );

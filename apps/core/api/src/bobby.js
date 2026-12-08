@@ -1,5 +1,6 @@
 // Bobby: the client's in-app helper. All reads are scoped to req.user.client_id.
 import express from 'express';
+import {botName} from './staffcfg.js';
 import {BRAND_NAME} from './brand.js';
 import crypto from 'crypto';
 import fs from 'fs';
@@ -93,10 +94,10 @@ function publicMessages(rows) {
 
 
 function welcomeText(client) {
-  const name = client.agent_name || 'Bobby';
+  const name = botName(client.agent_name);
   const site = client.site_url
-    ? ` Grid already built a first version of your site. You can look at it here: ${client.site_url}`
-    : ' Grid already built a first version of your site.';
+    ? ` Grok Bot already built a first version of your site. You can look at it here: ${client.site_url}`
+    : ' Grok Bot already built a first version of your site.';
   return (
     `Hi, I'm ${name}. I'm your manager, worker, project helper and data helper in this app.` +
     site +
@@ -111,7 +112,7 @@ function ensureWelcome(client, user) {
     if (!user.welcome_seen) db.prepare('update users set welcome_seen=1 where id=?').run(user.id);
     return;
   }
-  const title = `Welcome from ${client.agent_name || 'Bobby'}`;
+  const title = `Welcome from ${botName(client.agent_name)}`;
   const conv = db.prepare('insert into bobby_conversations(client_id,title,last_at,created_by) values(?,?,strftime(\'%Y-%m-%dT%H:%M:%fZ\',\'now\'),?) returning *')
     .get(client.id, title, user.id);
   db.prepare("insert into bobby_messages(conversation_id,client_id,role,content) values(?,?,'assistant',?)")
@@ -124,7 +125,7 @@ function systemPrompt(client, user) {
   const credits = creditsFor(client);
   const features = featuresFor(client.id).map(f => `${f.name} (${f.id}${f.comingSoon ? ', coming soon' : ', available now'})`).join('; ');
   return [
-    `You are ${client.agent_name || 'Bobby'}, the in-app helper for one client. You are their manager, worker, project helper and data helper.`,
+    `You are ${botName(client.agent_name)}, the in-app helper for one client. You are their manager, worker, project helper and data helper.`,
     `Talk in short, plain words (about a 4th-grade reading level). If you use a short form like CRM or AI, spell it out once in brackets.`,
     `You may only read this client's data, and only through your tools. Never invent or ask for another client's data. If a tool returns nothing, say so.`,
     `Client name: ${client.name}.`,
@@ -161,7 +162,7 @@ function validAgentName(raw) {
 
 function runTool(client, name, args, user) {
   if (name === 'get_account') {
-    return {name: client.name, domain: client.domain, siteUrl: client.site_url, agentName: client.agent_name, slug: client.slug};
+    return {name: client.name, domain: client.domain, siteUrl: client.site_url, agentName: botName(client.agent_name), slug: client.slug};
   }
   if (name === 'list_features') {
     return featuresFor(client.id).map(f => ({id: f.id, name: f.name, description: f.description, comingSoon: f.comingSoon}));
@@ -188,7 +189,7 @@ function runTool(client, name, args, user) {
       },
     });
     client.agent_name = updated.agent_name;
-    return {ok: true, agentName: updated.agent_name};
+    return {ok: true, agentName: botName(updated.agent_name)};
   }
   return {error: 'Unknown tool'};
 }
@@ -380,7 +381,7 @@ export function bobbyRoutes(r, {W}) {
         return db.prepare('select * from clients where id=?').get(client.id);
       },
     });
-    res.json({agentName: name, client: clientPublic(getClient(client.id), req.user)});
+    res.json({agentName: botName(name), client: clientPublic(getClient(client.id), req.user)});
   }));
 
   r.get('/bobby/credits', W(async (req, res) => {
@@ -424,7 +425,7 @@ export function bobbyRoutes(r, {W}) {
       const raw = rows.find(r => r.id === m.id);
       return {...m, conversation_id: c.id, created_at: raw.created_at};
     }));
-    res.json({id: c.id, title: c.title, agentName: client.agent_name, messages});
+    res.json({id: c.id, title: c.title, agentName: botName(client.agent_name), messages});
   }));
 
   r.post('/bobby/conversations/:id/messages', W(async (req, res) => {
@@ -450,7 +451,7 @@ export function bobbyRoutes(r, {W}) {
       user: {...publicMessages([userMsg])[0], files: files.map(fileOut)},
       assistant: publicMessages([assistant])[0],
       credits: creditsFor(getClient(client.id)),
-      agentName: getClient(client.id).agent_name,
+      agentName: botName(getClient(client.id).agent_name),
     });
   }));
 

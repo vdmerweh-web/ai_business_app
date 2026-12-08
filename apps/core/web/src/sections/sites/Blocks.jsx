@@ -17,7 +17,7 @@ export default function Blocks({site}) {
     <div className="grid gap-5 lg:grid-cols-[16rem_1fr]">
       <Card>
         <h2 className="font-semibold flex items-center gap-2"><Boxes size={18} aria-hidden/> Client blocks</h2>
-        <p className="text-sm text-slate-600 mt-1">Special parts made just for this site, usually by Bobby. Add one to a page with a “Client block” part.</p>
+        <p className="text-sm text-slate-600 mt-1">Special parts made just for this site, usually by Bobby Bot. Add one to a page with a “Client block” part.</p>
         <ul className="mt-3 flex flex-col gap-1">{list.test.map(b => (
           <li key={b.name}><button type="button" onClick={() => open(b.name)} aria-current={cur?.name === b.name ? 'true' : undefined} className={`w-full text-left px-3 min-h-11 rounded-lg ${cur?.name === b.name ? 'bg-brand-50 font-medium' : 'hover:bg-slate-50'}`}>{b.name} <Badge>v{b.version}</Badge> {live[b.name] !== b.version && <Badge tone="amber">not live</Badge>}</button></li>))}
           {!list.test.length && <li className="text-sm text-slate-600">None yet.</li>}

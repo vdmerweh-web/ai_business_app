@@ -162,7 +162,7 @@ export async function approvePublish(site, user, reqId) {
   else throw err('Not allowed', 403);
   const q = db.prepare('select * from publish_requests where id=?').get(p.id);
   if (!q.client_ok_by || (q.needs_admin && !q.admin_ok_by)) {
-    return {done: false, request: publishPublic(q), message: q.needs_admin && !q.admin_ok_by ? 'Thanks. This change has a client block, so Hannes or Grid must also OK it before it goes live.' : 'Waiting for the client to OK it.'};
+    return {done: false, request: publishPublic(q), message: q.needs_admin && !q.admin_ok_by ? 'Thanks. This change has a client block, so Hannes or Grok Bot must also OK it before it goes live.' : 'Waiting for the client to OK it.'};
   }
   let pushed = null;
   try {

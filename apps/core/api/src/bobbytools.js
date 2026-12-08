@@ -33,10 +33,10 @@ export const SITE_TOOLS = [
   fn('list_sites', 'List this client\'s sites with their test and live links.'),
   fn('get_site_content', 'Get the pages and sections of the copy that matches your mode (TEST mode: test copy; LIVE mode: live copy, read-only). Each section has a "sid" id.', {site}, ['site']),
   fn('update_site_content', 'Replace the TEST copy content of a site (pages and sections) and rebuild the test copy. Section types: hero, text, image (needs alt, width, height; max 1000 px wide), features, module (module: contact-form | funnel | bookings, id), block (name of a client block). The first page must be "index". You can also set seo {siteUrl, type, business{...}, ogImage, gaId, searchConsole} and redirects [{from:"/old.php", to:"/new"}]. Never touches live.', {site, spec: {type: 'object', description: 'The full site content (same shape as get_site_content returns).'}}, ['site', 'spec']),
-  fn('save_client_block', 'Save a client block (a one-off piece for this client only, like a price calculator or a slider) on the TEST copy. Plain HTML, CSS and JavaScript. Then place it on a page with a section {type:"block", name}. Going live needs the client and Hannes or Grid to approve.', {site, name: {type: 'string', description: 'Small letters, numbers and dashes, like "price-calculator".'}, html: {type: 'string'}, css: {type: 'string'}, js: {type: 'string'}, description: {type: 'string'}}, ['site', 'name', 'html']),
+  fn('save_client_block', 'Save a client block (a one-off piece for this client only, like a price calculator or a slider) on the TEST copy. Plain HTML, CSS and JavaScript. Then place it on a page with a section {type:"block", name}. Going live needs the client and Hannes or Grok Bot to approve.', {site, name: {type: 'string', description: 'Small letters, numbers and dashes, like "price-calculator".'}, html: {type: 'string'}, css: {type: 'string'}, js: {type: 'string'}, description: {type: 'string'}}, ['site', 'name', 'html']),
   fn('seo_check', 'Run the SEO (Search Engine Optimization) check on the copy that matches your mode. Gives each page a score out of 100 and fixes to suggest.', {site}, ['site']),
   fn('request_publish', 'Ask to copy the TEST copy to LIVE. A person must approve it in the Sites page. You cannot publish by yourself.', {site, note: {type: 'string', description: 'What changed, in one or two short sentences.'}}, ['site', 'note']),
-  fn('push_section', 'Ask to publish ONE section from TEST to LIVE (the rest of the live page stays the same). Needs TEST mode. A person must approve it on the Sites page; a changed client block also needs Hannes or Grid.', {site, page: {type: 'string', description: 'Page name (slug), like "index".'}, sid: {type: 'string', description: 'The section id ("sid") from get_site_content, like "s-1a2b3c4d5e".'}, note: {type: 'string', description: 'What changed, in one short sentence.'}}, ['site', 'page', 'sid']),
+  fn('push_section', 'Ask to publish ONE section from TEST to LIVE (the rest of the live page stays the same). Needs TEST mode. A person must approve it on the Sites page; a changed client block also needs Hannes or Grok Bot.', {site, page: {type: 'string', description: 'Page name (slug), like "index".'}, sid: {type: 'string', description: 'The section id ("sid") from get_site_content, like "s-1a2b3c4d5e".'}, note: {type: 'string', description: 'What changed, in one short sentence.'}}, ['site', 'page', 'sid']),
   fn('get_mode', 'Say which mode you are in: "test" (read and change the test copy) or "live" (read the live copy only).'),
   fn('switch_mode', 'Switch between TEST mode and LIVE mode. Only when the person asked. In LIVE mode you can only read live files.', {mode: {type: 'string', enum: ['test', 'live']}, reason: {type: 'string'}}, ['mode']),
   fn('list_modules', 'List the modules (shared features) and whether each is on for this client.'),
@@ -72,27 +72,27 @@ export async function runSiteTool(client, user, name, args = {}) {
       fileAccess(client.id, 'test', true);
       const s = siteBySlug(client, args.site);
       const out = S.F.saveBlock(s.slug, args.name, args, `${client.agent_name || 'Bobby'} (AI helper)`);
-      return {ok: true, ...out, copy: 'test', note: 'Saved on the test copy. Add a section {type:"block", name} to show it. Going live needs approval from the client and Hannes or Grid.'};
+      return {ok: true, ...out, copy: 'test', note: 'Saved on the test copy. Add a section {type:"block", name} to show it. Going live needs approval from the client and Hannes or Grok Bot.'};
     }
     if (name === 'seo_check') { const s = siteBySlug(client, args.site); return seoCheck(s.slug, fileAccess(client.id, getMode(client.id))); }
     if (name === 'push_section') {
       fileAccess(client.id, 'test');
       const s = siteBySlug(client, args.site);
       const p = S.publishPublic(S.requestSectionPublish(s, user, {page: args.page, sid: args.sid}, 'bobby', args.note));
-      return {ok: true, request: p, note: (p.needsAdmin ? 'Waiting for the client AND Hannes or Grid to approve (it is a changed client block).' : 'Waiting for the client to approve it on the Sites page.') + ' Only this one section will go live.'};
+      return {ok: true, request: p, note: (p.needsAdmin ? 'Waiting for the client AND Hannes or Grok Bot to approve (it is a changed client block).' : 'Waiting for the client to approve it on the Sites page.') + ' Only this one section will go live.'};
     }
     if (name === 'request_publish') {
       fileAccess(client.id, 'test');
       const s = siteBySlug(client, args.site);
       const p = S.publishPublic(S.requestPublish(s, user, 'bobby', args.note));
-      return {ok: true, request: p, note: p.needsAdmin ? 'Waiting for the client AND Hannes or Grid to approve (it has a client block).' : 'Waiting for the client to approve it on the Sites page.'};
+      return {ok: true, request: p, note: p.needsAdmin ? 'Waiting for the client AND Hannes or Grok Bot to approve (it has a client block).' : 'Waiting for the client to approve it on the Sites page.'};
     }
     if (name === 'list_modules') return modulesFor(client.id).map(m => ({id: m.id, name: m.name, on: m.enabled, version: m.version, comingSoon: m.comingSoon}));
     if (name === 'request_module_change') {
       const text = String(args.text || '').trim().slice(0, 2000);
       if (text.length < 5) return {error: 'Say what should change'};
       const row = db.prepare("insert into change_requests(client_id,module_id,text,requested_by,via) values(?,?,?,?,'bobby') returning id").get(client.id, moduleById(args.module) ? args.module : null, text, user?.email || 'bobby');
-      return {ok: true, id: row.id, note: 'Logged. Hannes or Grid will decide if the module should change for everyone.'};
+      return {ok: true, id: row.id, note: 'Logged. Hannes or Grok Bot will decide if the module should change for everyone.'};
     }
     if (name === 'schedule_job') {
       const s = args.site ? siteBySlug(client, args.site) : null;
@@ -113,7 +113,7 @@ export async function runSiteTool(client, user, name, args = {}) {
 
 export const modePrompt = clientId => `Your mode right now: ${getMode(clientId).toUpperCase()}. In TEST mode you read and change only the test copy. In LIVE mode you only read the live copy. You never open both. Use switch_mode only when the person asks.`;
 export const SITE_PROMPT = [
-  'Sites: each site has a TEST copy and a LIVE copy. You only ever change the TEST copy. To go live, use push_section for one section, or request_publish for the whole site; the client approves it on the Sites page (client blocks also need Hannes or Grid).',
+  'Sites: each site has a TEST copy and a LIVE copy. You only ever change the TEST copy. To go live, use push_section for one section, or request_publish for the whole site; the client approves it on the Sites page (client blocks also need Hannes or Grok Bot).',
   'You may change page content and build client blocks (one-off pieces just for this client). You can NEVER change shared module code (contact form, CRM, bookings, funnels and so on). If the client wants a module to work differently, use request_module_change.',
   'Module tags: place modules with a section {type:"module", module:"contact-form"|"funnel"|"bookings", id}. In text you may also write shortcodes like [pg_contact_form id="main"].',
   'SEO (Search Engine Optimization): every page needs a title (10-60 letters), a description (50-160 letters), one main heading, and pictures with alt text, width and height (top pictures up to 2000 px wide, others up to 1000 px). Use seo_check and suggest fixes on the test copy.',

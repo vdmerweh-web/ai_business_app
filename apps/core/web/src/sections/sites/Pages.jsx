@@ -63,7 +63,7 @@ export default function Pages({site}) {
   const dirty = JSON.stringify(spec) !== state.saved;
   const STATE = {same: ['green', 'Same as live'], changed: ['amber', 'Changed on test'], new: ['amber', 'New on test'], 'page-not-live': ['slate', 'Page not live yet']};
   const pushSec = s => a.run(async () => { const r = await post(`/sites/${site.id}/sections/publish`, {page: page.slug, sid: s.sid}); await load(); return r; },
-    r => r.needsAdmin ? 'Asked to publish this one section. It has a client block, so Hannes or Grid must OK it too. Approve it on the Overview tab.' : 'Asked to publish this one section. Approve it on the Overview tab to make it live.');
+    r => r.needsAdmin ? 'Asked to publish this one section. It has a client block, so Hannes or Grok Bot must OK it too. Approve it on the Overview tab.' : 'Asked to publish this one section. Approve it on the Overview tab to make it live.');
   const save = () => a.run(async () => { const r = await put(`/sites/${site.id}/spec`, {spec: raw != null ? JSON.parse(raw) : spec}); await load(); setRaw(null); return r; }, r => r.built ? 'Saved on the test copy and built. Open the test copy to look.' : 'Saved, but the build had a problem. See Overview.');
   return (
     <div className="grid gap-5 lg:grid-cols-[14rem_1fr]">

@@ -4,19 +4,19 @@ import Hint from '../Hint.jsx';
 
 const COPY = {
   grid: {
-    title: 'Grid',
-    lead: 'This chat will let you talk to Grid in the app.',
-    body: 'We are still connecting this helper. When it is ready, you will chat with Grid from this page.',
+    title: 'Grok Bot',
+    lead: 'This chat will let you talk to Grok Bot in the app.',
+    body: 'We are still connecting this helper. When it is ready, you will chat with Grok Bot from this page.',
   },
   admin: {
-    title: 'Admin',
-    lead: 'This chat will let you talk to the Admin helper.',
-    body: 'We are still connecting this helper. When it is ready, you will chat with Admin from this page.',
+    title: 'Admin Bot',
+    lead: 'This chat will let you talk to Admin Bot.',
+    body: 'We are still connecting this helper. When it is ready, you will chat with Admin Bot from this page.',
   },
   scott: {
-    title: 'Scott',
-    lead: 'This chat will let you talk to Scott, the helper for the public site.',
-    body: 'We are still connecting this helper. When it is ready, you will set up how Scott books calendar times and sends information emails. You will be able to ask him to wait for your OK, or to send mail straight away.',
+    title: 'Scott Bot',
+    lead: 'This chat will let you talk to Scott Bot, the helper for the public site.',
+    body: 'We are still connecting this helper. When it is ready, you will set up how Scott Bot books calendar times and sends information emails. You will be able to ask him to wait for your OK, or to send mail straight away.',
   },
 };
 

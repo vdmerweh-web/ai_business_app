@@ -19,9 +19,9 @@ const COPY = {
     body: 'This is where you will keep the people who write to you, and follow up with them.',
   },
   scott: {
-    title: 'Scott',
-    lead: 'Soon, Scott will be the helper on your public site.',
-    body: 'He will be able to book calendar times and send information emails. You and your in-app helper will set him up. Scott will only add to your CRM, calendar and mail, and answer with information. You will be able to ask him to wait for your OK before he sends mail, or to send it straight away.',
+    title: 'Scott Bot',
+    lead: 'Soon, Scott Bot will be the helper on your public site.',
+    body: 'He will be able to book calendar times and send information emails. You and your in-app helper will set him up. Scott Bot will only add to your CRM, calendar and mail, and answer with information. You will be able to ask him to wait for your OK before he sends mail, or to send it straight away.',
   },
 };
 

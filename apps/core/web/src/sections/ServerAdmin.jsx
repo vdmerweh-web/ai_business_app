@@ -1,6 +1,6 @@
 import React,{useEffect,useMemo,useState} from 'react';import {RefreshCw,Search,ServerCog,Activity,Copy as CopyIcon,Skull,ExternalLink,MessageSquare,LayoutDashboard,FileText} from 'lucide-react';
 import {api,post,when} from '../lib.js';import Chat from '../Chat.jsx';
-const TABS=[{id:'',name:'Overview',icon:LayoutDashboard},{id:'report',name:'Full report',icon:FileText},{id:'chat',name:'Chat with Admin',icon:MessageSquare}];
+const TABS=[{id:'',name:'Overview',icon:LayoutDashboard},{id:'report',name:'Full report',icon:FileText},{id:'chat',name:'Chat with Admin Bot',icon:MessageSquare}];
 export default function ServerAdmin({section,path,go}){const tab=path.split('/')[2]||'';const [inv,setInv]=useState(null);const [err,setErr]=useState('');const [busy,setBusy]=useState(false);
  const load=()=>api('/inventory').then(setInv).catch(e=>setErr(e.message));useEffect(()=>{load()},[]);
  const refresh=async()=>{setBusy(true);try{await post('/inventory/refresh');await load()}catch(e){setErr(e.message)}setBusy(false)};
@@ -20,7 +20,7 @@ export default function ServerAdmin({section,path,go}){const tab=path.split('/')
    {err&&<p role="alert" className="rounded-xl bg-red-50 text-red-800 px-4 py-3">{err}</p>}
    {tab==='chat'?<Chat section="server-admin" bot={section.bot}/>:!inv?<p role="status" className="text-slate-500">Loading inventory…</p>:inv.empty?<Empty refresh={refresh}/>:tab==='report'?<Report inv={inv}/>:<Overview inv={inv} go={go}/>}
   </section></div>;}
-function Empty({refresh}){return <div className="rounded-2xl border border-dashed border-slate-300 p-8 text-center"><p className="font-medium">No inventory report yet.</p><p className="text-slate-600 mt-1">The Admin bot publishes it; it appears here automatically.</p><button onClick={refresh} className="mt-4 rounded-xl bg-brand-900 text-white px-4 py-2">Check now</button></div>;}
+function Empty({refresh}){return <div className="rounded-2xl border border-dashed border-slate-300 p-8 text-center"><p className="font-medium">No inventory report yet.</p><p className="text-slate-600 mt-1">Admin Bot publishes it; it appears here automatically.</p><button onClick={refresh} className="mt-4 rounded-xl bg-brand-900 text-white px-4 py-2">Check now</button></div>;}
 const STAT={Active:['bg-brand-50 text-brand-700 ring-brand-600/20',Activity],Copy:['bg-amber-50 text-amber-800 ring-amber-600/20',CopyIcon],Dead:['bg-slate-100 text-slate-700 ring-slate-500/20',Skull],down:['bg-red-50 text-red-800 ring-red-600/20',Activity]};
 function Overview({inv,go}){const c=inv.counts||{};
  return <div className="space-y-8">
