@@ -54,7 +54,9 @@ export default function App() {
     if (path === '/login' && nextUrl() !== '/') { location.href = nextUrl(); return; }
     let saved = null; try { saved = sessionStorage.getItem('cg_next'); sessionStorage.removeItem('cg_next'); } catch {}
     if (saved && saved !== '/' && /^\/(?!\/)[^\\]*$/.test(saved)) { location.href = saved; return; }
-    if (path === '/' || path === '/login') go('/' + sections[0].id);
+    // Old link /admin (Admin Bot chat) now opens the chat inside Server Admin.
+  if (path === '/admin' || path.startsWith('/admin/')) { go('/server-admin/chat'); return; }
+  if (path === '/' || path === '/login') go('/' + sections[0].id);
   }, [me, path, sections]);
   useEffect(() => { setMenuOpen(false); }, [path]);
   useEffect(() => {

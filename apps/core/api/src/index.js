@@ -94,7 +94,8 @@ r.get('/sections', (req, res) => {
   } else {
     const byId = new Map(base.map(f => [f.id, f]));
     const first = CLIENT_MENU_IDS.map(id => byId.get(id) || FEATURES.find(f => f.id === id)).filter(Boolean);
-    const agents = agentsPublic().filter(a => !CLIENT_MENU_IDS.includes(a.id)).map(a => ({
+    // Admin Bot's chat lives inside Server Admin (tab "Chat with Admin Bot"), so it is not a separate menu item (Hannes, 8 Dec 2026).
+    const agents = agentsPublic().filter(a => !CLIENT_MENU_IDS.includes(a.id) && a.id !== 'admin').map(a => ({
       id: a.id, name: a.name, description: a.description, comingSoon: !a.connected, bot: a.name, agent: true, connected: a.connected,
     }));
     const rest = FEATURES.filter(f => f.staffOnly && !CLIENT_MENU_IDS.includes(f.id)).map(f => ({
