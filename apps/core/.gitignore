@@ -12,3 +12,4 @@ web/dist/
 .demo-pass
 sites-data/
 builder/node_modules/
+security-logs/

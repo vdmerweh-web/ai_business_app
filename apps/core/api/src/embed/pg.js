@@ -1,9 +1,9 @@
-/* Codegreene module tag loader v1.0.0
+/* Studio module tag loader v1.1.0 (sends the form ticket)
  * Place tags on any site, e.g. <pg-contact-form site="sunny" copy="live" form="main" api="https://app.codegreene.com"><p>Call us on ...</p></pg-contact-form>
  * The tag's own content is the fallback: it stays visible if the app cannot be reached. */
 (function () {
   'use strict';
-  if (window.__pgLoader) return; window.__pgLoader = '1.0.0';
+  if (window.__pgLoader) return; window.__pgLoader = '1.1.0';
   var uid = 0;
   function el(tag, attrs, kids) {
     var e = document.createElement(tag);
@@ -49,7 +49,7 @@
       var form = el('form', {class: 'pg-form', novalidate: false, 'aria-label': f.title}, fields.concat([hp(), btn]));
       form.addEventListener('submit', function (e) {
         e.preventDefault(); btn.disabled = true;
-        api(h, '/form/' + encodeURIComponent(id), {method: 'POST', body: JSON.stringify(formData(form))})
+        api(h, '/form/' + encodeURIComponent(id), {method: 'POST', body: JSON.stringify(Object.assign(formData(form), {token: f.token}))})
           .then(function (r) { form.hidden = true; status(msg, r.message || 'Thank you!'); })
           .catch(function (er) { status(msg, er.message, true); })
           .then(function () { btn.disabled = false; });
@@ -77,7 +77,7 @@
           var d = formData(form); answers[s.key] = d[s.key]; if (d.website) answers.website = d.website;
           if (i < f.steps.length - 1) { i++; show(); return; }
           next.disabled = true;
-          api(h, '/funnel/' + encodeURIComponent(id), {method: 'POST', body: JSON.stringify(answers)})
+          api(h, '/funnel/' + encodeURIComponent(id), {method: 'POST', body: JSON.stringify(Object.assign({}, answers, {token: f.token}))})
             .then(function (r) { wrap.hidden = true; status(msg, r.message || 'Thank you!'); })
             .catch(function (er) { status(msg, er.message, true); next.disabled = false; });
         });

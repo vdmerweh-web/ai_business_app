@@ -25,6 +25,8 @@ services:
       - ${INVENTORY_DIR:-/var/lib/bot_admin}:/report:ro
       - ./backups:/backups
       - ./sites-data:/sites
+      # Spam IPs for the server's fail2ban jail (plan: Studio forms). The host reads security-logs/spam-ips.log.
+      - ./security-logs:/security-logs
     group_add: ["${INVENTORY_GID:-33}"]   # www-data can read /var/lib/bot_admin (root:www-data 0640)
     mem_limit: 160m
     memswap_limit: 160m

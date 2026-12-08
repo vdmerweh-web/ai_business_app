@@ -3,6 +3,7 @@ import {Puzzle, MessageSquarePlus} from 'lucide-react';
 import {api, post} from '../../lib.js';
 import Hint from '../../Hint.jsx';
 import FormsFunnels from './FormsFunnels.jsx';
+import FormSafety from './FormSafety.jsx';
 import {Card, Btn, Field, Msg, Badge, useAction, put} from '../../ui.jsx';
 
 const TAG = {
@@ -46,6 +47,7 @@ export default function Modules({site, isAdmin}) {
         <Msg msg={a.msg}/>
       </Card>
       {mods.find(m => m.id === 'contact-form')?.enabled && <FormsFunnels site={site} kind="forms"/>}
+      {mods.find(m => m.id === 'contact-form')?.enabled && <FormSafety site={site}/>}
       {mods.find(m => m.id === 'funnel')?.enabled && <FormsFunnels site={site} kind="funnels"/>}
       <Card>
         <h2 className="text-xl font-semibold flex items-center gap-2"><MessageSquarePlus size={20} aria-hidden/> Ask for a module change</h2>

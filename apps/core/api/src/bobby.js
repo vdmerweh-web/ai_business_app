@@ -194,7 +194,7 @@ function runTool(client, name, args, user) {
   return {error: 'Unknown tool'};
 }
 
-function priceOf(model, usage) {
+export function priceOf(model, usage) {
   const p = PRICES[model] || PRICES['grok-4.7'];
   const input = +(usage?.prompt_tokens || 0);
   const cached = +(usage?.prompt_tokens_details?.cached_tokens || usage?.cached_tokens || 0);

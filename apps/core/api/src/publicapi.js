@@ -1,5 +1,6 @@
 // Public endpoints used by the module tags on client sites (<pg-contact-form>, <pg-funnel>, <pg-booking>).
 // No cookies, no sign-in. CORS is open because sites live on other addresses.
+// Forms and funnels run the Studio spam layers first (formguard.js), then the AI check (spamcheck.js).
 import rateLimit from 'express-rate-limit';
 import {slugInBrand} from './brand.js';
 import {db} from './db.js';
@@ -8,6 +9,8 @@ import {copyPool, migrateCopy} from './pgsites.js';
 import {moduleOn, moduleById} from './modules.js';
 import {tzParts, zonedToUtc} from './timeutil.js';
 import {stubMail} from './mailstub.js';
+import {LIMITS, STANDARD_FIELDS, stripTags, cleanValue, cleanCustom, issueToken, checkToken, useToken, originOk, clientIp, firewallLog, spamLog, formSettings, encryptFields, describe} from './formguard.js';
+import {aiSpamCheck} from './spamcheck.js';
 
 const err = (m, s = 400) => Object.assign(new Error(m), {status: s});
 const DAYS = ['sun', 'mon', 'tue', 'wed', 'thu', 'fri', 'sat'];
@@ -46,58 +49,147 @@ export function publicRoutes(r, {W}) {
   r.use('/public', cors, rateLimit({windowMs: 60e3, limit: 120, standardHeaders: 'draft-7', legacyHeaders: false}));
   r.get('/public/ping', (req, res) => res.json({ok: true}));
   const P = '/public/:slug/:copy';
+  // Self-describing forms API: what a form must send. Bobby Bot builds forms against this.
+  r.get(P + '/forms-api', W(async (req, res) => {
+    const {site, copy} = await ctx(req, 'contact-form');
+    res.json(describe(site.slug, copy));
+  }));
+  // A short-lived form ticket (token). Forms get one when the page loads and send it back as "token".
+  r.get(P + '/form-token', W(async (req, res) => {
+    const {site, copy} = await ctx(req, 'contact-form');
+    res.set('Cache-Control', 'no-store').json({token: issueToken(site.slug, copy)});
+  }));
   r.get(P + '/form/:id', W(async (req, res) => {
-    const {pool} = await ctx(req, 'contact-form');
+    const {site, copy, pool} = await ctx(req, 'contact-form');
     const f = (await pool.query('select id,title,fields,success_text from forms where id=$1', [clip(req.params.id, 40)])).rows[0];
     if (!f) throw err('No such form', 404);
     const defs = (await pool.query('select key,label,type,options from field_defs order by id')).rows;
-    res.json({...f, customFields: defs});
+    res.set('Cache-Control', 'no-store').json({...f, customFields: defs, token: issueToken(site.slug, copy)});
   }));
+
+  // The spam layers that run before anything is saved. Returns {settings, linksOk} or sends the answer itself.
+  async function guard(req, res, {site, copy, pool, module, formId}) {
+    const b = req.body || {};
+    const ip = clientIp(req);
+    const settings = await formSettings(pool);
+    const stop = async (layer, reason, status, message, data) => {
+      await spamLog(pool, {module, formId, layer, reason, ip, data});
+      firewallLog(ip, site.slug, layer);
+      if (status === 200) res.json({ok: true, message: 'Thank you!'}); // never tell a bot it was caught
+      else res.status(status).json({error: message});
+      return null;
+    };
+    if (req.protocol !== 'https' && !/^(127\.|::1|localhost)/.test(req.hostname || '')) return stop('https', 'not https', 400, 'Please use the https:// address of this site.');
+    let size = 0; try { size = Buffer.byteLength(JSON.stringify(b)); } catch { size = Infinity; }
+    if (size > LIMITS.bodyBytes) return stop('size', `package ${size} bytes`, 413, 'That is too much text for this form. Please make it shorter.');
+    if (b.website) return stop('honeypot', 'hidden box was filled in', 200, null, {website: stripTags(String(b.website)).slice(0, 200)});
+    if (settings.origin_check && !originOk(req, site, settings)) return stop('origin', `origin ${String(req.get('origin') || 'none').slice(0, 100)}`, 403, 'This form can only be sent from its own website.');
+    if (settings.require_token) {
+      const why = checkToken(b.token, site.slug, copy);
+      if (why) {
+        if (why === 'expired' || why === 'missing') { await spamLog(pool, {module, formId, layer: 'token', reason: why, ip}); return void res.status(400).json({error: why === 'expired' ? 'This page was open too long. Please reload it and send again.' : 'Please reload the page and send the form again.'}); }
+        return stop('token', why, 400, 'Please reload the page and send the form again.');
+      }
+    }
+    return {settings, ip, linksOk: new Set(settings.block_links ? (settings.link_ok_fields || []) : ['*'])};
+  }
+  // Clean every value; throws a kind message when a link is found (and logs it).
+  async function cleanOrStop(res, g, ctxv, fn) {
+    try { return fn(g.linksOk.has('*') ? {has: () => true} : g.linksOk); }
+    catch (e) {
+      if (!e.link) throw e;
+      await spamLog(ctxv.pool, {module: ctxv.module, formId: ctxv.formId, layer: 'links', reason: `link in "${e.link}"`, ip: g.ip});
+      firewallLog(g.ip, ctxv.site.slug, 'links');
+      res.status(400).json({error: e.message});
+      return null;
+    }
+  }
+  async function aiAndSave(res, g, {site, copy, pool, module, formId, data, contact, successText, title}) {
+    let check = {verdict: 'unchecked', reason: 'The AI check is switched off for this site.'};
+    if (g.settings.ai_check) check = await aiSpamCheck({site, formId, data});
+    if (check.verdict === 'spam') {
+      await spamLog(pool, {module, formId, layer: 'ai', reason: check.reason, ip: g.ip, data});
+      firewallLog(g.ip, site.slug, 'ai');
+      return res.json({ok: true, message: successText || 'Thank you!'});
+    }
+    const stored = encryptFields(data, g.settings.encrypt_fields);
+    const custom = encryptFields(contact.custom || {}, g.settings.encrypt_fields);
+    const contactId = await upsertContact(pool, {...contact, custom});
+    await pool.query('insert into submissions(contact_id,module,form_id,data,status,check_note) values($1,$2,$3,$4,$5,$6)', [contactId, module, formId, JSON.stringify(stored), check.verdict === 'ok' ? 'ok' : check.verdict, check.reason || null]);
+    // Mail goes out only when the site settings say so, to the address in the settings (never from the form).
+    // All mail is still stubbed: it is only stored in the outbox, nothing is sent.
+    const s = g.settings;
+    if (s.notify_on && isEmail(s.notify_to || '')) stubMail({clientId: site.client_id, siteId: site.id, copy, to: s.notify_to, subject: `New message on ${site.name}`, body: `${contact.name || 'Someone'} sent the "${title}" form.${check.verdict !== 'ok' ? ` (Spam check: ${check.verdict})` : ''}`});
+    if (s.reply_on && check.verdict === 'ok' && isEmail(contact.email || '') && s.reply_text) stubMail({clientId: site.client_id, siteId: site.id, copy, to: contact.email, subject: s.reply_subject || `Thank you from ${site.name}`, body: s.reply_text});
+    res.json({ok: true, message: successText || 'Thank you!'});
+  }
+
   r.post(P + '/form/:id', postLimit, W(async (req, res) => {
     const {site, copy, pool} = await ctx(req, 'contact-form');
+    const formId = clip(req.params.id, 40).toLowerCase();
+    if (!/^[a-z0-9-]{1,40}$/.test(formId)) throw err('Bad form name');
+    const base = {site, copy, pool, module: 'contact-form', formId};
+    const g = await guard(req, res, base);
+    if (!g) return;
     const b = req.body || {};
-    if (b.website) return res.json({ok: true}); // honeypot: bots fill this hidden box
-    const f = (await pool.query('select * from forms where id=$1', [clip(req.params.id, 40)])).rows[0];
-    if (!f) throw err('No such form', 404);
-    const data = {};
-    for (const fld of f.fields) {
-      const v = clip(b[fld.key], fld.type === 'textarea' ? 5000 : 300);
-      if (fld.required && !v) throw err(`Please fill in "${fld.label}"`);
-      if (fld.type === 'email' && v && !isEmail(v)) throw err('Please check your email address');
-      data[fld.key] = v;
-    }
+    const f = (await pool.query('select * from forms where id=$1', [formId])).rows[0];
     const defs = (await pool.query('select key from field_defs')).rows.map(x => x.key);
-    const custom = {};
-    for (const k of defs) if (b['custom_' + k] != null) custom[k] = clip(b['custom_' + k], 300);
-    const contactId = await upsertContact(pool, {name: data.name, email: data.email, phone: data.phone, source: 'contact-form:' + f.id, tag: 'form:' + f.id, custom});
-    await pool.query("insert into submissions(contact_id,module,form_id,data) values($1,'contact-form',$2,$3)", [contactId, f.id, JSON.stringify({...data, custom})]);
-    stubMail({clientId: site.client_id, siteId: site.id, copy, subject: `New message on ${site.name}`, body: `${data.name || 'Someone'} sent the "${f.title}" form.`});
-    res.json({ok: true, message: f.success_text || 'Thank you!'});
+    const out = await cleanOrStop(res, g, base, linksOk => {
+      const data = {};
+      if (f) {
+        // A form the site knows: check its questions like before.
+        for (const fld of f.fields) {
+          const v = cleanValue(b[fld.key] ?? '', {key: fld.type === 'email' ? 'email' : fld.key, max: fld.type === 'textarea' ? LIMITS.longText : LIMITS.shortText, linksOk});
+          if (fld.required && !String(v).trim()) throw err(`Please fill in "${fld.label}"`);
+          if (fld.type === 'email' && v && !isEmail(v)) throw err('Please check your email address');
+          data[fld.key] = v;
+        }
+      }
+      // Standard fields (also for forms the app has never seen).
+      for (const k of STANDARD_FIELDS) if (data[k] == null && b[k] != null) data[k] = cleanValue(b[k], {key: k, max: k === 'message' ? LIMITS.longText : LIMITS.shortText, linksOk});
+      if (data.email && !isEmail(data.email)) throw err('Please check your email address');
+      // Custom fields: the older "custom_<key>" boxes, plus any "custom" JSON object.
+      const custom = {};
+      for (const k of defs) if (b['custom_' + k] != null) custom[k] = cleanValue(b['custom_' + k], {key: k, linksOk});
+      Object.assign(custom, cleanCustom(b.custom, linksOk));
+      if (!f && !data.email && !data.phone && !data.message && !Object.keys(custom).length) throw err('Please fill in the form first.');
+      return {data, custom};
+    });
+    if (!out) return;
+    useToken(b.token);
+    const {data, custom} = out;
+    await aiAndSave(res, g, {...base, data: {...data, custom}, title: f?.title || formId, successText: f?.success_text,
+      contact: {name: data.name, email: data.email, phone: data.phone, source: 'contact-form:' + formId, tag: 'form:' + formId, custom}});
   }));
   r.get(P + '/funnel/:id', W(async (req, res) => {
-    const {pool} = await ctx(req, 'funnel');
+    const {site, copy, pool} = await ctx(req, 'funnel');
     const f = (await pool.query('select id,title,steps,success_text from funnels where id=$1', [clip(req.params.id, 40)])).rows[0];
     if (!f) throw err('No such funnel', 404);
-    res.json(f);
+    res.set('Cache-Control', 'no-store').json({...f, token: issueToken(site.slug, copy)});
   }));
   r.post(P + '/funnel/:id', postLimit, W(async (req, res) => {
     const {site, copy, pool} = await ctx(req, 'funnel');
-    const b = req.body || {};
-    if (b.website) return res.json({ok: true});
     const f = (await pool.query('select * from funnels where id=$1', [clip(req.params.id, 40)])).rows[0];
     if (!f) throw err('No such funnel', 404);
-    const answers = {};
-    for (const s of f.steps) {
-      const v = clip(b[s.key], 1000);
-      if (s.required && !v) throw err(`Please answer: ${s.question}`);
-      if (s.type === 'email' && v && !isEmail(v)) throw err('Please check your email address');
-      if (s.type === 'choice' && v && !(s.options || []).includes(v)) throw err('Please pick one of the choices');
-      answers[s.key] = v;
-    }
-    const contactId = await upsertContact(pool, {name: answers.name, email: answers.email, phone: answers.phone, source: 'funnel:' + f.id, tag: 'funnel:' + f.id, custom: {}});
-    await pool.query("insert into submissions(contact_id,module,form_id,data) values($1,'funnel',$2,$3)", [contactId, f.id, JSON.stringify(answers)]);
-    stubMail({clientId: site.client_id, siteId: site.id, copy, subject: `New lead from "${f.title}" on ${site.name}`, body: `${answers.name || 'Someone'} finished the funnel.`});
-    res.json({ok: true, message: f.success_text || 'Thank you!'});
+    const base = {site, copy, pool, module: 'funnel', formId: f.id};
+    const g = await guard(req, res, base);
+    if (!g) return;
+    const b = req.body || {};
+    const answers = await cleanOrStop(res, g, base, linksOk => {
+      const a = {};
+      for (const s of f.steps) {
+        const v = cleanValue(b[s.key] ?? '', {key: s.type === 'email' ? 'email' : s.key, max: 1000, linksOk});
+        if (s.required && !String(v).trim()) throw err(`Please answer: ${s.question}`);
+        if (s.type === 'email' && v && !isEmail(v)) throw err('Please check your email address');
+        if (s.type === 'choice' && v && !(s.options || []).includes(v)) throw err('Please pick one of the choices');
+        a[s.key] = v;
+      }
+      return a;
+    });
+    if (!answers) return;
+    useToken(b.token);
+    await aiAndSave(res, g, {...base, data: answers, title: f.title, successText: f.success_text,
+      contact: {name: answers.name, email: answers.email, phone: answers.phone, source: 'funnel:' + f.id, tag: 'funnel:' + f.id, custom: {}}});
   }));
 
   // Bookings: built-in calendar, or a Calendly link.

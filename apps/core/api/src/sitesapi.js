@@ -9,6 +9,8 @@ import {modulesFor, setModule, moduleOn, moduleById, major} from './modules.js';
 import {validTz} from './timeutil.js';
 import {storageFor} from './storage.js';
 import {seoCheck} from './seo.js';
+import {formSettings, SETTINGS_DEFAULTS, allowedOrigins, decryptDeep, describe} from './formguard.js';
+import {spamKeySet} from './spamcheck.js';
 
 const err = (m, s = 400) => Object.assign(new Error(m), {status: s});
 const clip = (v, n = 300) => String(v ?? '').trim().slice(0, n);
@@ -134,8 +136,37 @@ export function sitesApiRoutes(r, {W}) {
     const q = clip(req.query.q, 100);
     const contacts = (await pool.query(`select * from contacts where ($1 = '' or name ilike '%'||$1||'%' or email ilike '%'||$1||'%') order by id desc limit 200`, [q])).rows;
     const fields = (await pool.query('select * from field_defs order by id')).rows;
-    const subs = (await pool.query('select id,contact_id,module,form_id,data,created_at from submissions order by id desc limit 50')).rows;
-    res.json({contacts, fields, submissions: subs});
+    const subs = (await pool.query('select id,contact_id,module,form_id,data,status,check_note,created_at from submissions order by id desc limit 50')).rows;
+    // Locked (encrypted) answers are opened here, only for signed-in people who may see this CRM.
+    res.json({contacts: contacts.map(c => ({...c, custom: decryptDeep(c.custom)})), fields, submissions: subs.map(x => ({...x, data: decryptDeep(x.data)}))});
+  }));
+  // Form safety and email settings (per copy; saved to test and live by the app). Never taken from a posted form.
+  r.get('/sites/:id/form-settings', W(async (req, res) => {
+    const s = S.siteFor(req.user, req.params.id); need(s, 'contact-form');
+    const pool = await poolFor(req, s, S.copyOf(req.query.copy));
+    const settings = await formSettings(pool);
+    const spam = (await pool.query('select id,module,form_id,layer,reason,created_at from spam_log order by id desc limit 25')).rows;
+    const counts = (await pool.query("select layer, count(*)::int n from spam_log where created_at > now() - interval '30 days' group by layer order by n desc")).rows;
+    res.json({settings, spam, counts, aiReady: spamKeySet(), origins: [...allowedOrigins(s, settings)], api: describe(s.slug, S.copyOf(req.query.copy))});
+  }));
+  r.put('/sites/:id/form-settings', W(async (req, res) => {
+    const s = S.siteFor(req.user, req.params.id); need(s, 'contact-form');
+    const pool = await poolFor(req, s, S.copyOf(req.body?.copy));
+    const b = req.body || {};
+    const bool = (k) => b[k] === undefined ? SETTINGS_DEFAULTS[k] : !!b[k];
+    const list = (v, re, n = 20) => (Array.isArray(v) ? v : String(v || '').split(',')).map(x => clip(x, 200)).filter(x => re.test(x)).slice(0, n);
+    const notifyTo = clip(b.notify_to, 200);
+    if (notifyTo && !/^[^\s@]{1,64}@[^\s@]{1,190}\.[a-z]{2,}$/i.test(notifyTo)) throw err('Please check the email address for notes.');
+    const origins = list(b.allowed_origins, /^https:\/\/[a-z0-9.-]+(:\d+)?$/i);
+    const keyRe = /^[a-z0-9_]{1,40}$/;
+    await pool.query(`insert into form_settings(id,ai_check,require_token,origin_check,block_links,notify_on,notify_to,reply_on,reply_subject,reply_text,allowed_origins,link_ok_fields,encrypt_fields,updated_at)
+      values(1,$1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,now())
+      on conflict(id) do update set ai_check=excluded.ai_check, require_token=excluded.require_token, origin_check=excluded.origin_check, block_links=excluded.block_links,
+        notify_on=excluded.notify_on, notify_to=excluded.notify_to, reply_on=excluded.reply_on, reply_subject=excluded.reply_subject, reply_text=excluded.reply_text,
+        allowed_origins=excluded.allowed_origins, link_ok_fields=excluded.link_ok_fields, encrypt_fields=excluded.encrypt_fields, updated_at=now()`,
+      [bool('ai_check'), bool('require_token'), bool('origin_check'), bool('block_links'), !!b.notify_on && !!notifyTo, notifyTo || null, !!b.reply_on, clip(b.reply_subject, 150) || null, clip(b.reply_text, 2000) || null,
+        JSON.stringify(origins), JSON.stringify(list(b.link_ok_fields, keyRe)), JSON.stringify(list(b.encrypt_fields, keyRe))]);
+    res.json({ok: true, settings: await formSettings(pool)});
   }));
   r.post('/sites/:id/crm/contacts', W(async (req, res) => {
     const s = S.siteFor(req.user, req.params.id); need(s, 'crm');

@@ -105,6 +105,12 @@ create table if not exists booking_settings(id int primary key default 1 check (
 create table if not exists bookings(id serial primary key, contact_id int references contacts on delete set null, starts_at timestamptz not null, ends_at timestamptz not null, name text, email text, phone text, note text, status text not null default 'booked', created_at timestamptz not null default now());
 create unique index if not exists bookings_slot on bookings(starts_at) where status = 'booked';
 create table if not exists block_data(id serial primary key, block text not null, data jsonb not null default '{}', created_at timestamptz not null default now());
+alter table submissions add column if not exists status text not null default 'ok';
+alter table submissions add column if not exists check_note text;
+create table if not exists form_settings(id int primary key default 1 check (id = 1), ai_check boolean not null default true, require_token boolean not null default true, origin_check boolean not null default true, block_links boolean not null default true, notify_on boolean not null default false, notify_to text, reply_on boolean not null default false, reply_subject text, reply_text text, allowed_origins jsonb not null default '[]', link_ok_fields jsonb not null default '[]', encrypt_fields jsonb not null default '[]', updated_at timestamptz not null default now());
+insert into form_settings(id) values (1) on conflict (id) do nothing;
+create table if not exists spam_log(id serial primary key, module text not null, form_id text, layer text not null, reason text, ip text, data jsonb not null default '{}', created_at timestamptz not null default now());
+create index if not exists spam_log_created on spam_log(created_at);
 insert into meta(key, value) values ('schema', '1') on conflict (key) do nothing;
 `;
 const migrated = new Set();
@@ -122,6 +128,7 @@ const EMAIL = /[A-Z0-9._%+-]+@[A-Z0-9.-]+\.[A-Z]{2,}/gi;
 const PERSONAL = /name|address|street|city|postal|zip|message|note|comment|id_?number|birth/i;
 const PHONE = /\+?\d[\d\s().-]{7,}\d/g;
 function scrubValue(v) {
+  if (v && typeof v === 'object' && !Array.isArray(v) && typeof v.__enc === 'string') return '[cleaned]'; // locked answers never reach the test copy
   if (typeof v === 'string') return v.replace(EMAIL, 'someone@example.test').replace(PHONE, '000 000 0000');
   if (Array.isArray(v)) return v.map(scrubValue);
   if (v && typeof v === 'object' && !(v instanceof Date)) return Object.fromEntries(Object.entries(v).map(([k, x]) => [k, typeof x === 'string' && x && PERSONAL.test(k) ? '[cleaned]' : scrubValue(x)]));

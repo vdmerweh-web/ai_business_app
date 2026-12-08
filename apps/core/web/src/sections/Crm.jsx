@@ -2,9 +2,28 @@ import React, {useEffect, useState} from 'react';
 import {Contact, Plus, Save, Search} from 'lucide-react';
 import {api, post, when} from '../lib.js';
 import Hint from '../Hint.jsx';
-import {Card, Btn, Field, Msg, useAction, put} from '../ui.jsx';
+import {Card, Btn, Field, Msg, Badge, useAction, put} from '../ui.jsx';
 
 const EMPTY = {name: '', email: '', phone: '', notes: '', custom: {}};
+const nice = k => String(k).replace(/_+/g, ' ').replace(/^./, c => c.toUpperCase());
+// Shows any answer: text, lists and nested custom fields, as labels and values (no more "[object Object]").
+function Value({v, labels}) {
+  if (v == null || v === '') return <span className="text-slate-500">—</span>;
+  if (Array.isArray(v)) return <span>{v.map((x, i) => <React.Fragment key={i}>{i > 0 && ', '}<Value v={x} labels={labels}/></React.Fragment>)}</span>;
+  if (typeof v === 'object') return <Answers data={v} labels={labels} nested/>;
+  if (typeof v === 'boolean') return <span>{v ? 'Yes' : 'No'}</span>;
+  return <span className="whitespace-pre-wrap break-words">{String(v)}</span>;
+}
+function Answers({data, labels = {}, nested}) {
+  const rows = Object.entries(data || {}).filter(([k, v]) => !(k === 'custom' && v && typeof v === 'object' && !Object.keys(v).length));
+  if (!rows.length) return null;
+  return (
+    <dl className={`grid grid-cols-[minmax(6rem,auto)_1fr] gap-x-3 gap-y-1 ${nested ? 'mt-1 pl-3 border-l-2 border-slate-200' : 'mt-1'}`}>
+      {rows.map(([k, v]) => <React.Fragment key={k}><dt className="font-medium text-slate-700">{k === 'custom' ? 'Extra answers' : labels[k] || nice(k)}</dt><dd className="min-w-0"><Value v={v} labels={labels}/></dd></React.Fragment>)}
+    </dl>
+  );
+}
+
 export default function Crm() {
   const [sites, setSites] = useState(null);
   const [siteId, setSiteId] = useState(null);
@@ -20,6 +39,7 @@ export default function Crm() {
   if (!sites) return <p role="status">Loading…</p>;
   if (sites.error) return <Msg msg={{text: sites.error, err: true}}/>;
   if (!sites.length) return <div className="max-w-3xl mx-auto"><h1 className="text-3xl font-semibold">CRM</h1><p className="mt-2 text-slate-600">Add a site first. People who use your site's forms will show up here.</p></div>;
+  const labels = Object.fromEntries((d?.fields || []).map(f => [f.key, f.label]));
   const saveContact = () => a.run(async () => {
     if (edit.id) await put(`/sites/${siteId}/crm/contacts/${edit.id}`, {...edit, copy});
     else await post(`/sites/${siteId}/crm/contacts`, {...edit, copy});
@@ -76,7 +96,11 @@ export default function Crm() {
         </div>
         <Card className="lg:col-span-2">
           <h2 className="text-xl font-semibold">Latest messages</h2>
-          {d.submissions.length ? <ul className="mt-2 text-sm divide-y divide-slate-100">{d.submissions.map(s => <li key={s.id} className="py-2"><span className="text-slate-600">{when(s.created_at)} · {s.module}{s.form_id ? ` (${s.form_id})` : ''}</span><span className="block break-words">{Object.entries(s.data || {}).map(([k, v]) => `${k}: ${v}`).join(' · ')}</span></li>)}</ul> : <p className="mt-2 text-sm text-slate-600">No messages yet.</p>}
+          {d.submissions.length ? <ul className="mt-2 text-sm divide-y divide-slate-100">{d.submissions.map(s => <li key={s.id} className="py-3">
+            <p className="text-slate-600 flex flex-wrap items-center gap-2">{when(s.created_at)} · {s.module}{s.form_id ? ` (${s.form_id})` : ''}{s.status && s.status !== 'ok' && <Badge tone="amber">{s.status === 'suspicious' ? 'Please check: maybe spam' : 'Not checked for spam'}</Badge>}</p>
+            {s.status === 'suspicious' && s.check_note && <p className="text-xs text-amber-900">{s.check_note}</p>}
+            <Answers data={s.data} labels={labels}/>
+          </li>)}</ul> : <p className="mt-2 text-sm text-slate-600">No messages yet.</p>}
         </Card>
       </div>}
     </div>

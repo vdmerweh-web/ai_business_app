@@ -52,7 +52,9 @@ registerRunner('bobby_task', async (job, payload) => runBobbyTask(job.client_id,
 const EMBED = fs.readFileSync(fileURLToPath(new URL('./embed/pg.js', import.meta.url)), 'utf8');
 
 const app = express();
-app.set('trust proxy', 1);
+// Visitors come through the server's web proxy, then the web container. Trust only our own hops
+// (loopback and private Docker addresses) so req.ip is the visitor's real address (rate limits, spam firewall).
+app.set('trust proxy', 'loopback, linklocal, uniquelocal');
 app.disable('x-powered-by');
 app.use(headers);
 app.use(cookieParser());
