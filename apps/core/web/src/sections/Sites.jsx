@@ -56,7 +56,7 @@ export default function Sites({me, path, go}) {
   };
   return (
     <div className="max-w-5xl mx-auto">
-      <h1 className="text-3xl font-semibold tracking-tight">Sites</h1>
+      <h1 className="text-3xl font-semibold tracking-tight">Site <Hint term="Site" meaning="Where your website lives. Each website has a test copy (to try things) and a live copy (what the world sees)."/></h1>
       <p className="mt-1 text-slate-600 max-w-2xl">Each site has a <strong>test copy</strong> and a <strong>live copy</strong>. You and Bobby change the test copy. When you are happy, you publish it to live. Each copy keeps its own data, so test data never mixes with real data.</p>
       {!data.ready && <Msg msg={{text: 'Site databases are not switched on for this server yet.', err: true}}/>}
       <ul className="mt-6 grid gap-4 sm:grid-cols-2">

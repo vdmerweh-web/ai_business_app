@@ -12,7 +12,8 @@ export default function Overview({site, isAdmin, reload}) {
   const load = () => api('/sites/' + site.id).then(setDetail).catch(() => {});
   useEffect(() => { load(); api('/storage' + (isAdmin ? '?clientId=' + site.clientId : '')).then(setStorage).catch(() => {}); }, [site.id]);
   const after = async () => { await reload(); await load(); };
-  const pend = site.pendingPublish[0];
+  const whole = site.pendingPublish.find(p => !p.scope);
+  const pends = [...site.pendingPublish].sort((x, y) => (x.scope ? 1 : 0) - (y.scope ? 1 : 0));
   const mb = b => (b / 1048576).toFixed(1) + ' MB';
   return (
     <div className="grid gap-5 lg:grid-cols-2">
@@ -34,19 +35,18 @@ export default function Overview({site, isAdmin, reload}) {
         <h2 className="text-xl font-semibold flex items-center gap-2"><Rocket size={20} aria-hidden/> Publish test to live</h2>
         <p className="mt-1 text-sm text-slate-600">Copies the test pages and client blocks over the live copy. Data (messages, bookings) is never copied this way.</p>
         {site.blocksChanged && <p className="mt-2 text-sm text-amber-900">This change includes a client block, so Hannes or Grid must also give an OK.</p>}
-        {pend ? (
-          <div className="mt-3 rounded-xl bg-amber-50 p-4 ring-1 ring-amber-600/20">
-            <p className="font-medium">Waiting for OK{pend.via === 'bobby' ? ' (asked by Bobby)' : ''}</p>
+        {pends.length > 0 && <ul className="mt-3 grid gap-3">{pends.map(pend => (
+          <li key={pend.id} className="rounded-xl bg-amber-50 p-4 ring-1 ring-amber-600/20">
+            <p className="font-medium">{pend.scope ? <>One part only: {pend.scope.label} <span className="text-slate-600 font-normal">(page {pend.scope.page === 'index' ? 'Home' : pend.scope.page})</span></> : 'Whole site'} · waiting for OK{pend.via === 'bobby' ? ' (asked by Bobby)' : ''}</p>
             {pend.note && <p className="text-sm mt-1">“{pend.note}”</p>}
             <p className="text-sm mt-1">Client OK: {pend.clientOk ? 'yes' : 'not yet'}{pend.needsAdmin && <> · Admin OK: {pend.adminOk ? 'yes' : 'not yet'}</>}</p>
             <div className="mt-3 flex flex-wrap gap-2">
-              <Btn busy={a.busy} onClick={() => a.run(() => post(`/sites/${site.id}/publish-requests/${pend.id}/approve`).then(async r => { await after(); return r; }), r => r.message)}>Give my OK</Btn>
-              <Btn kind="plain" busy={a.busy} onClick={() => a.run(() => post(`/sites/${site.id}/publish-requests/${pend.id}/cancel`).then(after), 'Cancelled.')}>Cancel</Btn>
+              <Btn busy={a.busy} onClick={() => a.run(() => post(`/sites/${site.id}/publish-requests/${pend.id}/approve`).then(async r => { await after(); return r; }), r => r.message)}>Give my OK<span className="sr-only"> for {pend.scope ? pend.scope.label : 'the whole site'}</span></Btn>
+              <Btn kind="plain" busy={a.busy} onClick={() => a.run(() => post(`/sites/${site.id}/publish-requests/${pend.id}/cancel`).then(after), 'Cancelled.')}>Cancel<span className="sr-only"> {pend.scope ? pend.scope.label : 'whole site publish'}</span></Btn>
             </div>
-          </div>
-        ) : (
-          <Btn className="mt-3" busy={a.busy} onClick={() => a.run(() => post(`/sites/${site.id}/publish-requests`, {note: ''}).then(after), 'Asked. Now give your OK below.')}>Ask to publish</Btn>
-        )}
+          </li>))}</ul>}
+        {!whole && <Btn className="mt-3" busy={a.busy} onClick={() => a.run(() => post(`/sites/${site.id}/publish-requests`, {note: ''}).then(after), 'Asked. Now give your OK above.')}>Ask to publish the whole site</Btn>}
+        <p className="mt-3 text-xs text-slate-600">To publish just one part, open <strong>Pages</strong> and press <strong>Publish this part only</strong> under that part.</p>
       </Card>
       <Card>
         <h2 className="text-xl font-semibold flex items-center gap-2"><RotateCcw size={20} aria-hidden/> Reset the test copy</h2>
@@ -79,7 +79,7 @@ export default function Overview({site, isAdmin, reload}) {
       {detail?.publishLog?.length > 0 && (
         <Card className="lg:col-span-2">
           <h2 className="text-xl font-semibold">Publish history</h2>
-          <ul className="mt-2 text-sm divide-y divide-slate-100">{detail.publishLog.map(p => <li key={p.id} className="py-2">{when(p.createdAt)} · {p.status} · by {p.via}{p.note ? ` · “${p.note}”` : ''}</li>)}</ul>
+          <ul className="mt-2 text-sm divide-y divide-slate-100">{detail.publishLog.map(p => <li key={p.id} className="py-2">{when(p.createdAt)} · {p.scope ? `one part (${p.scope.label})` : 'whole site'} · {p.status} · by {p.via}{p.note ? ` · “${p.note}”` : ''}</li>)}</ul>
         </Card>
       )}
     </div>

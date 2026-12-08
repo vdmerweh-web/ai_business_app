@@ -77,6 +77,11 @@ export function sitesApiRoutes(r, {W}) {
     const s = S.siteFor(req.user, req.params.id);
     res.json(S.publishPublic(S.requestPublish(s, req.user, 'app', req.body?.note)));
   }));
+  // Publish just one section (test -> live). Same approvals as a full publish.
+  r.post('/sites/:id/sections/publish', W(async (req, res) => {
+    const s = S.siteFor(req.user, req.params.id);
+    res.json(S.publishPublic(S.requestSectionPublish(s, req.user, {page: clip(req.body?.page, 40), sid: clip(req.body?.sid, 64)}, 'app', req.body?.note)));
+  }));
   r.post('/sites/:id/publish-requests/:rid/approve', W(async (req, res) => {
     const s = S.siteFor(req.user, req.params.id);
     res.json(await S.approvePublish(s, req.user, req.params.rid));

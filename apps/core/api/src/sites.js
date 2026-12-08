@@ -98,8 +98,9 @@ export async function build(site, copy) {
   }
 }
 
+const scopeOf = p => { try { return p.scope ? JSON.parse(p.scope) : null; } catch { return null; } };
 export function publishPublic(p) {
-  return {id: p.id, status: p.status, via: p.via, note: p.note, needsAdmin: !!p.needs_admin, clientOk: !!p.client_ok_by, adminOk: !!p.admin_ok_by, createdAt: p.created_at, doneAt: p.done_at, error: p.error};
+  return {id: p.id, status: p.status, via: p.via, note: p.note, needsAdmin: !!p.needs_admin, clientOk: !!p.client_ok_by, adminOk: !!p.admin_ok_by, createdAt: p.created_at, doneAt: p.done_at, error: p.error, scope: scopeOf(p)};
 }
 
 export function sitePublic(s, user) {
@@ -113,13 +114,30 @@ export function sitePublic(s, user) {
     copies: Object.fromEntries(copies.map(c => [c.copy, {status: c.status, build: c.build_status, buildError: c.build_error, builtAt: c.built_at, database: isAppAdmin(user) ? c.db_name : undefined}])),
     pendingPublish: pend.map(publishPublic),
     blocksChanged: F.blocksHash(s.slug, 'test') !== F.blocksHash(s.slug, 'live'),
+    sections: F.sectionState(s.slug),
   };
+}
+
+// Ask to publish ONE section (test -> live). Only a changed client block needs an admin OK.
+export function requestSectionPublish(site, user, {page, sid}, via = 'app', note = '') {
+  const t = F.findSection(site.slug, 'test', String(page || ''), String(sid || ''));
+  if (!t.section) throw err('That section is not on the test copy.', 404);
+  const scope = {page: t.page.slug, sid: t.section.sid, label: F.sectionLabel(t.section)};
+  const needsAdmin = t.section.type === 'block' && F.blockChanged(site.slug, t.section.name) ? 1 : 0;
+  const open = db.prepare("select * from publish_requests where site_id=? and status='pending' and scope is not null").all(site.id)
+    .find(p => { const x = scopeOf(p); return x && x.page === scope.page && x.sid === scope.sid; });
+  if (open) {
+    if (needsAdmin && !open.needs_admin) db.prepare('update publish_requests set needs_admin=1 where id=?').run(open.id);
+    return db.prepare('select * from publish_requests where id=?').get(open.id);
+  }
+  return db.prepare('insert into publish_requests(site_id,requested_by,via,note,needs_admin,scope) values(?,?,?,?,?,?) returning *')
+    .get(site.id, user?.id || null, via, String(note || '').slice(0, 500), needsAdmin, JSON.stringify(scope));
 }
 
 // Bobby or a person asks to publish test -> live. A change with client blocks also needs an admin OK.
 export function requestPublish(site, user, via = 'app', note = '') {
   const needsAdmin = F.blocksHash(site.slug, 'test') !== F.blocksHash(site.slug, 'live') ? 1 : 0;
-  const open = db.prepare("select * from publish_requests where site_id=? and status='pending'").get(site.id);
+  const open = db.prepare("select * from publish_requests where site_id=? and status='pending' and scope is null").get(site.id);
   if (open) {
     if (needsAdmin && !open.needs_admin) db.prepare('update publish_requests set needs_admin=1 where id=?').run(open.id);
     return db.prepare('select * from publish_requests where id=?').get(open.id);
@@ -131,8 +149,12 @@ export function requestPublish(site, user, via = 'app', note = '') {
 export async function approvePublish(site, user, reqId) {
   const p = db.prepare("select * from publish_requests where id=? and site_id=? and status='pending'").get(+reqId, site.id);
   if (!p) throw err('No open publish request', 404);
+  const scope = scopeOf(p);
   // Re-check: if blocks changed since the request, an admin OK is needed.
-  if (F.blocksHash(site.slug, 'test') !== F.blocksHash(site.slug, 'live') && !p.needs_admin) db.prepare('update publish_requests set needs_admin=1 where id=?').run(p.id);
+  if (scope) {
+    const t = F.findSection(site.slug, 'test', scope.page, scope.sid);
+    if (t.section?.type === 'block' && F.blockChanged(site.slug, t.section.name) && !p.needs_admin) db.prepare('update publish_requests set needs_admin=1 where id=?').run(p.id);
+  } else if (F.blocksHash(site.slug, 'test') !== F.blocksHash(site.slug, 'live') && !p.needs_admin) db.prepare('update publish_requests set needs_admin=1 where id=?').run(p.id);
   if (isAppAdmin(user)) db.prepare('update publish_requests set admin_ok_by=?, client_ok_by=coalesce(client_ok_by,?) where id=?').run(user.id, user.id, p.id);
   else if (user.client_id === site.client_id) db.prepare('update publish_requests set client_ok_by=? where id=?').run(user.id, p.id);
   else throw err('Not allowed', 403);
@@ -140,15 +162,17 @@ export async function approvePublish(site, user, reqId) {
   if (!q.client_ok_by || (q.needs_admin && !q.admin_ok_by)) {
     return {done: false, request: publishPublic(q), message: q.needs_admin && !q.admin_ok_by ? 'Thanks. This change has a client block, so Hannes or Grid must also OK it before it goes live.' : 'Waiting for the client to OK it.'};
   }
+  let pushed = null;
   try {
-    F.copyContentTestToLive(site.slug);
+    if (scope) pushed = F.pushSectionFiles(site.slug, scope.page, scope.sid);
+    else F.copyContentTestToLive(site.slug);
     await build(site, 'live');
     db.prepare("update publish_requests set status='done', done_at=strftime('%Y-%m-%dT%H:%M:%fZ','now') where id=?").run(p.id);
   } catch (e) {
     db.prepare("update publish_requests set status='failed', error=? where id=?").run(String(e.message).slice(0, 500), p.id);
     throw e;
   }
-  return {done: true, request: publishPublic(db.prepare('select * from publish_requests where id=?').get(p.id)), message: 'Done. The live copy now matches the test copy.'};
+  return {done: true, request: publishPublic(db.prepare('select * from publish_requests where id=?').get(p.id)), message: pushed ? `Done. Only this section went live (${pushed.label}, ${pushed.placed}). The rest of the live page did not change.` : 'Done. The live copy now matches the test copy.'};
 }
 
 export async function resetTest(site, {content = false} = {}) {

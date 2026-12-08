@@ -11,6 +11,7 @@ import Chat from './Chat.jsx';
 import Sites from './sections/Sites.jsx';
 import Crm from './sections/Crm.jsx';
 import Platform from './sections/Platform.jsx';
+import Workspace from './Workspace.jsx';
 
 const ICONS = {bobby: Bot, web: Globe, resources: Images, crm: Contact, scott: MessagesSquare, 'server-admin': Server, grid: Bot, admin: Server, usage: BarChart3, platform: Network};
 function PageFor(section) {
@@ -118,6 +119,7 @@ export default function App() {
           </button>
         </div>
         <nav id="app-nav" aria-label="Main" className={`flex-1 w-full ${menuOpen ? 'block' : 'hidden'} md:block`}>
+          <div className="mb-3"><Workspace me={me}/></div>
           {nav}
         </nav>
         <div className={`${menuOpen ? 'flex' : 'hidden'} md:flex flex-col gap-2 items-stretch text-sm w-full`}>

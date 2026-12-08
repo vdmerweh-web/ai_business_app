@@ -4,7 +4,7 @@ import Hint from '../Hint.jsx';
 
 const COPY = {
   web: {
-    title: 'Web',
+    title: 'Site',
     lead: 'Soon you will be able to look at every page of your site here.',
     body: 'You will click a header, a footer, or any section, and talk to your helper to change it. You can already rename your helper on the first menu item.',
   },

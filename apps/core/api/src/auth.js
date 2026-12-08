@@ -5,6 +5,7 @@ import {createRemoteJWKSet, jwtVerify} from 'jose';
 import {db, now} from './db.js';
 import {checkPassword, getClient, clientPublic} from './clients.js';
 import {isAppAdmin, agentsPublic} from './staffcfg.js';
+import {applyActing, ORGS} from './workspaces.js';
 
 const H = t => crypto.createHash('sha256').update(t).digest('hex');
 const b64u = b => b.toString('base64url');
@@ -32,7 +33,7 @@ function isStaffEmail(email) {
 export function sessionUser(req) {
   const t = req.cookies?.[COOKIE];
   if (!t || !/^[0-9a-f]{64}$/.test(t)) return null;
-  const u = db.prepare('select u.*,s.token_hash from sessions s join users u on u.id=s.user_id where s.token_hash=? and s.expires_at>?').get(H(t), now());
+  const u = db.prepare('select u.*,s.token_hash,s.acting_client_id from sessions s join users u on u.id=s.user_id where s.token_hash=? and s.expires_at>?').get(H(t), now());
   if (!u) return null;
   // Staff must stay on the allowlist. Client users sign in with a password hash instead.
   if (u.role === 'admin' || isStaffEmail(u.email)) {
@@ -40,7 +41,7 @@ export function sessionUser(req) {
   } else if (!u.password_hash || !u.client_id) {
     return null;
   }
-  return u;
+  return applyActing(u, u.acting_client_id);
 }
 
 export const gate = (req, res, next) => {
@@ -72,6 +73,7 @@ function meOut(u) {
     isAdmin: admin,
     adminAgents: admin ? agentsPublic() : [],
     client: client ? clientPublic(client, u) : null,
+    workspace: client ? {id: client.id, name: client.name, kind: client.kind, org: client.org, orgName: ORGS[client.org] || client.org, mode: admin ? 'admin' : 'client', isHome: client.id === u.home_client_id} : null,
   };
 }
 

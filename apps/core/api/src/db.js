@@ -5,7 +5,7 @@ import path from 'path';
 
 const FILE = process.env.DB_FILE || '/data/app.db';
 const BACKUP_DIR = process.env.BACKUP_DIR || '/backups';
-const SCHEMA = 3;
+const SCHEMA = 4;
 
 fs.mkdirSync(path.dirname(FILE), {recursive: true});
 export const db = new Database(FILE);
@@ -149,6 +149,15 @@ create table if not exists change_requests(id integer primary key,client_id inte
   if (!hasColumn('clients', 'plan_id')) db.exec("alter table clients add column plan_id text not null default 'base'");
   if (!hasColumn('clients', 'is_test')) db.exec('alter table clients add column is_test integer not null default 0');
   if (!hasColumn('clients', 'timezone')) db.exec("alter table clients add column timezone text not null default 'Africa/Johannesburg'");
+  // Schema 4 (26 Nov 2026): section publishing, Bobby mode (test or live), workspaces you can switch between.
+  if (!hasColumn('publish_requests', 'scope')) db.exec('alter table publish_requests add column scope text');
+  if (!hasColumn('sessions', 'acting_client_id')) db.exec('alter table sessions add column acting_client_id integer');
+  if (!hasColumn('clients', 'kind')) db.exec("alter table clients add column kind text not null default 'client'");
+  if (!hasColumn('clients', 'org')) db.exec("alter table clients add column org text not null default 'codegreene'");
+  db.exec(`
+create table if not exists memberships(user_id integer not null references users on delete cascade,client_id integer not null references clients on delete cascade,role text not null default 'member',created_at text default (strftime('%Y-%m-%dT%H:%M:%fZ','now')),primary key(user_id,client_id));
+create table if not exists bobby_mode(client_id integer primary key references clients on delete cascade,mode text not null default 'test' check(mode in('test','live')),site_id integer,changed_by text,changed_at text default (strftime('%Y-%m-%dT%H:%M:%fZ','now')));
+`);
   db.pragma(`user_version = ${SCHEMA}`);
 }
 

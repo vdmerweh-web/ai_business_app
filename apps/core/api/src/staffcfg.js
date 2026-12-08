@@ -20,8 +20,11 @@ export function adminEmails() {
   return new Set();
 }
 
+// Admin mode only exists inside the Codegreene and Planet Grid workspaces (kind 'org').
+// When an admin switches into a client workspace, they see and act exactly like that client.
 export function isAppAdmin(u) {
   if (!u) return false;
+  if (u.acting_kind && u.acting_kind !== 'org') return false;
   const email = String(u.email || '').toLowerCase();
   const set = adminEmails();
   if (set.size) return set.has(email);

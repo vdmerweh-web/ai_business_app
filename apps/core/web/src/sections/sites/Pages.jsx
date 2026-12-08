@@ -1,7 +1,8 @@
 import React, {useEffect, useState} from 'react';
-import {ArrowUp, ArrowDown, Trash2, Plus, Save} from 'lucide-react';
+import {ArrowUp, ArrowDown, Trash2, Plus, Save, Send} from 'lucide-react';
+import Hint from '../../Hint.jsx';
 import {api, post} from '../../lib.js';
-import {Card, Btn, Field, Msg, useAction, put} from '../../ui.jsx';
+import {Card, Btn, Field, Msg, Badge, useAction, put} from '../../ui.jsx';
 
 const NEW = {
   hero: {type: 'hero', heading: 'A big welcome line', text: 'One short line about what you do.', buttonText: 'Contact us', buttonLink: '#contact'},
@@ -50,14 +51,19 @@ export default function Pages({site}) {
   const [history, setHistory] = useState([]);
   const [pi, setPi] = useState(0);
   const [raw, setRaw] = useState(null);
+  const [state, setState] = useState({sections: {}, pending: [], saved: ''});
   const a = useAction();
-  const load = () => api('/sites/' + site.id).then(d => { setSpec(d.spec.test); setHistory(d.history); });
+  const load = () => api('/sites/' + site.id).then(d => { setSpec(d.spec.test); setHistory(d.history); setState({sections: d.sections || {}, pending: d.pendingPublish || [], saved: JSON.stringify(d.spec.test)}); });
   useEffect(() => { load(); }, [site.id]);
   if (!spec) return <p role="status">Loading pages…</p>;
   const page = spec.pages[pi] || spec.pages[0];
   const setPage = p => setSpec({...spec, pages: spec.pages.map((x, i) => i === pi ? p : x)});
   const setSec = (i, s) => setPage({...page, sections: page.sections.map((x, j) => j === i ? s : x)});
   const move = (i, d) => { const s = [...page.sections]; const [x] = s.splice(i, 1); s.splice(i + d, 0, x); setPage({...page, sections: s}); };
+  const dirty = JSON.stringify(spec) !== state.saved;
+  const STATE = {same: ['green', 'Same as live'], changed: ['amber', 'Changed on test'], new: ['amber', 'New on test'], 'page-not-live': ['slate', 'Page not live yet']};
+  const pushSec = s => a.run(async () => { const r = await post(`/sites/${site.id}/sections/publish`, {page: page.slug, sid: s.sid}); await load(); return r; },
+    r => r.needsAdmin ? 'Asked to publish this one section. It has a client block, so Hannes or Grid must OK it too. Approve it on the Overview tab.' : 'Asked to publish this one section. Approve it on the Overview tab to make it live.');
   const save = () => a.run(async () => { const r = await put(`/sites/${site.id}/spec`, {spec: raw != null ? JSON.parse(raw) : spec}); await load(); setRaw(null); return r; }, r => r.built ? 'Saved on the test copy and built. Open the test copy to look.' : 'Saved, but the build had a problem. See Overview.');
   return (
     <div className="grid gap-5 lg:grid-cols-[14rem_1fr]">
@@ -73,7 +79,7 @@ export default function Pages({site}) {
       </Card>
       <div className="grid gap-4">
         <Card>
-          <p className="text-sm text-amber-900 bg-amber-50 rounded-lg px-3 py-2 ring-1 ring-amber-600/20">You are changing the <strong>test copy</strong>. Live only changes when you publish.</p>
+          <p className="text-sm text-amber-900 bg-amber-50 rounded-lg px-3 py-2 ring-1 ring-amber-600/20">You are changing the <strong>test copy</strong>. Live only changes when you publish. You can publish the whole site, or just one part with <strong>Publish this part only</strong><Hint term="Publish one part" meaning="Copies just that one part (section) from test to live. The rest of the live page stays the same. It still needs an OK (approval) before it goes live."/>.</p>
           <div className="mt-4 grid gap-3 sm:grid-cols-2">
             <Field label="Page title" hint="10 to 60 letters. Shows in Google and on the browser tab."><input value={page.title} onChange={e => setPage({...page, title: e.target.value})}/></Field>
             <Field label="Page description" hint="50 to 160 letters. Shows under the title in Google."><textarea rows={2} value={page.description} onChange={e => setPage({...page, description: e.target.value})}/></Field>
@@ -91,6 +97,19 @@ export default function Pages({site}) {
               </div>
             </div>
             <div className="mt-3"><SectionEdit s={s} set={x => setSec(i, x)}/></div>
+            {(() => {
+              const st = s.sid && state.sections[`${page.slug}/${s.sid}`];
+              const waiting = s.sid && state.pending.some(p => p.scope && p.scope.page === page.slug && p.scope.sid === s.sid);
+              const why = !st || dirty ? 'Save the test copy first.' : st === 'same' ? 'This part already matches live.' : st === 'page-not-live' ? 'This page is not live yet. Publish the whole site once.' : '';
+              return (
+                <div className="mt-3 flex flex-wrap items-center gap-2 border-t border-slate-100 pt-3">
+                  {st && !dirty ? <Badge tone={STATE[st][0]}>{STATE[st][1]}</Badge> : <Badge tone="slate">Not saved yet</Badge>}
+                  {waiting && <Badge tone="amber">Waiting for OK</Badge>}
+                  <Btn kind="plain" disabled={!!why || waiting || a.busy} onClick={() => pushSec(s)} aria-describedby={why ? `why-${i}` : undefined}><Send size={16} aria-hidden/>Publish this part only</Btn>
+                  {why && <span id={`why-${i}`} className="text-xs text-slate-600">{why}</span>}
+                </div>
+              );
+            })()}
           </Card>
         ))}
         <Card>

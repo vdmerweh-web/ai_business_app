@@ -57,8 +57,14 @@ function cleanSeo(x) {
 const SECTION_TYPES = new Set(['hero', 'text', 'image', 'features', 'module', 'block']);
 const str = (v, n) => String(v ?? '').slice(0, n);
 // Keep the spec small and safe. Text is plain text; the builder escapes it.
+// Every section gets a stable id ("sid") so one section can be published from test to live.
+// Old content with no ids at all gets ids from the page name and position, so the test and live
+// copies of an unchanged default site match. New sections get a random id.
+const okSid = v => typeof v === 'string' && /^s-[a-z0-9-]{4,60}$/.test(v);
+const hashSid = (page, i, type) => 's-' + crypto.createHash('sha1').update(`${page}|${i}|${type}`).digest('hex').slice(0, 10);
 export function cleanSpec(s) {
   if (!s || typeof s !== 'object') throw err('Bad site content');
+  const legacy = !(Array.isArray(s.pages) && s.pages.some(p => Array.isArray(p?.sections) && p.sections.some(x => okSid(x?.sid))));
   const pages = (Array.isArray(s.pages) ? s.pages : []).slice(0, 20).map(p => {
     const slug = str(p.slug, 40).toLowerCase();
     if (!/^[a-z0-9][a-z0-9-]*$/.test(slug)) throw err(`Bad page name "${slug}"`);
@@ -69,7 +75,7 @@ export function cleanSpec(s) {
       ...(p.noindex ? {noindex: true} : {}),
       sections: (Array.isArray(p.sections) ? p.sections : []).slice(0, 30).map(x => {
         if (!SECTION_TYPES.has(x.type)) throw err(`Unknown section type "${x.type}"`);
-        const o = {type: x.type};
+        const o = {type: x.type, sid: okSid(x.sid) ? x.sid : null};
         for (const k of ['heading', 'text', 'buttonText', 'buttonLink', 'src', 'alt', 'caption', 'module', 'id', 'fallback', 'anchor', 'name', 'image', 'imageAlt']) if (x[k] != null) o[k] = str(x[k], k === 'text' ? 5000 : 500);
         for (const k of ['width', 'height', 'imageWidth', 'imageHeight']) if (x[k] != null && +x[k] > 0) o[k] = Math.round(+x[k]);
         // SEO (Search Engine Optimization) image rules: alt text, width/height, and size limits
@@ -87,6 +93,17 @@ export function cleanSpec(s) {
       }),
     };
   });
+  for (const pg of pages) {
+    const seen = new Set();
+    pg.sections.forEach((o, i) => {
+      if (!o.sid || seen.has(o.sid)) {
+        let id = legacy ? hashSid(pg.slug, i, o.type) : 's-' + crypto.randomBytes(5).toString('hex');
+        while (seen.has(id)) id = 's-' + crypto.randomBytes(5).toString('hex');
+        o.sid = id;
+      }
+      seen.add(o.sid);
+    });
+  }
   if (!pages.length || pages[0].slug !== 'index') throw err('The first page must be called "index" (the home page)');
   return {
     name: str(s.name, 120),
@@ -183,6 +200,68 @@ export function copyContentLiveToTest(slug) {
   }
   if (fs.existsSync(src)) fs.cpSync(src, dst, {recursive: true});
 }
+// Publish ONE section from test to live. The live page keeps all its other sections.
+// If the section is a client block, that one block is copied too (the old live block goes to history).
+export function sectionLabel(sec) {
+  if (!sec) return '';
+  const names = {hero: 'Big top part', text: 'Text', image: 'Picture', features: 'List of points', module: 'Module', block: 'Client block'};
+  return `${names[sec.type] || sec.type}${sec.heading ? ': ' + String(sec.heading).slice(0, 60) : sec.name ? ': ' + sec.name : sec.module ? ': ' + sec.module : ''}`;
+}
+export function findSection(slug, copy, pageSlug, sid) {
+  const spec = readSpec(slug, copy);
+  const page = spec?.pages?.find(p => p.slug === pageSlug);
+  const index = page ? page.sections.findIndex(x => x.sid === sid) : -1;
+  return {spec, page, index, section: index >= 0 ? page.sections[index] : null};
+}
+export function sectionState(slug) {
+  const test = readSpec(slug, 'test'), live = readSpec(slug, 'live');
+  const out = {};
+  for (const p of test?.pages || []) {
+    const lp = live?.pages?.find(x => x.slug === p.slug);
+    for (const sec of p.sections) {
+      const ls = lp?.sections.find(x => x.sid === sec.sid);
+      out[`${p.slug}/${sec.sid}`] = !lp ? 'page-not-live' : !ls ? 'new' : JSON.stringify(ls) === JSON.stringify(sec) ? 'same' : 'changed';
+    }
+  }
+  return out;
+}
+export function pushSectionFiles(slug, pageSlug, sid) {
+  const t = findSection(slug, 'test', pageSlug, sid);
+  if (!t.section) throw err('That section is not on the test copy any more.', 404);
+  const live = readSpec(slug, 'live');
+  if (!live) throw err('The live copy has no content yet. Publish the whole site first.');
+  const lp = live.pages.find(p => p.slug === pageSlug);
+  if (!lp) throw err(`The page "${pageSlug}" is not live yet. Publish the whole site once to add new pages.`);
+  const at = lp.sections.findIndex(x => x.sid === sid);
+  if (at >= 0) lp.sections[at] = t.section;
+  else {
+    // Put a new section after the nearest earlier section that is already live, else at the top.
+    let pos = 0;
+    for (let i = t.index - 1; i >= 0; i--) {
+      const j = lp.sections.findIndex(x => x.sid === t.page.sections[i].sid);
+      if (j >= 0) { pos = j + 1; break; }
+    }
+    lp.sections.splice(pos, 0, t.section);
+  }
+  if (t.section.type === 'block' && t.section.name) {
+    const name = t.section.name;
+    if (!okBlock(name)) throw err('Bad block name');
+    const src = path.join(copyDir(slug, 'test'), 'blocks', name), dst = path.join(copyDir(slug, 'live'), 'blocks', name);
+    if (!fs.existsSync(src)) throw err(`The client block "${name}" is missing on the test copy.`);
+    fs.mkdirSync(path.join(copyDir(slug, 'live'), 'history'), {recursive: true});
+    if (fs.existsSync(dst)) fs.renameSync(dst, path.join(copyDir(slug, 'live'), 'history', `block-${name}-` + new Date().toISOString().replace(/[:.]/g, '-')));
+    fs.mkdirSync(path.dirname(dst), {recursive: true});
+    fs.cpSync(src, dst, {recursive: true});
+  }
+  writeSpec(slug, 'live', live);
+  return {page: pageSlug, sid, label: sectionLabel(t.section), placed: at >= 0 ? 'replaced' : 'added'};
+}
+export function blockChanged(slug, name) {
+  if (!okBlock(name)) return true;
+  const a = readBlock(slug, 'test', name), b = readBlock(slug, 'live', name);
+  return a.html !== b.html || a.css !== b.css || a.js !== b.js;
+}
+
 export function dirBytes(p) {
   let n = 0;
   try {

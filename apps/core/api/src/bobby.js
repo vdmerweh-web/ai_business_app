@@ -7,7 +7,7 @@ import {db, now} from './db.js';
 import {getClient, featuresFor, creditsFor, monthKey, clientPublic} from './clients.js';
 import {withPromptLog} from './promptLog.js';
 import {withLoggedWrite} from './changeLog.js';
-import {SITE_TOOLS, SITE_TOOL_NAMES, runSiteTool, SITE_PROMPT} from './bobbytools.js';
+import {SITE_TOOLS, SITE_TOOL_NAMES, runSiteTool, SITE_PROMPT, modePrompt, getMode, setMode} from './bobbytools.js';
 
 const DIR = process.env.UPLOAD_DIR || '/data/uploads';
 const MB = 1024 * 1024;
@@ -136,6 +136,7 @@ function systemPrompt(client, user) {
     `If they want to rename you, you may use the rename_agent tool, but only when they clearly asked for a new name. Confirm the new name in your reply.`,
     `Useful next steps to offer: look at the site, send a logo and pictures (they can attach a file in this chat; a Resources page for uploads is also coming soon), and later set up the contact form (CRM, Customer Relationship Management) and Scott, the helper on the public site.`,
     SITE_PROMPT,
+    modePrompt(client.id),
     `You work on the R100 of Grok credits included in their monthly plan. If credits run out, say so kindly and tell them to ask Planet Grid about a top-up. Do not promise free extra credits.`,
   ].filter(Boolean).join('\n');
 }
@@ -354,6 +355,16 @@ export function bobbyRoutes(r, {W}) {
       grokConfigured: apiKeySet(),
       model: apiKeySet() ? DEFAULT_MODEL : null,
     });
+  }));
+
+  // Bobby's file mode (test or live). People can switch it here; Bobby can switch it when asked.
+  r.get('/bobby/mode', W(async (req, res) => {
+    if (!getClient(req.user.client_id)) throw err('No client account is linked to this sign-in', 403);
+    res.json({mode: getMode(req.user.client_id)});
+  }));
+  r.post('/bobby/mode', W(async (req, res) => {
+    if (!getClient(req.user.client_id)) throw err('No client account is linked to this sign-in', 403);
+    res.json({mode: setMode(req.user.client_id, String(req.body?.mode || ''), req.user.email)});
   }));
 
   r.patch('/bobby/settings', W(async (req, res) => {

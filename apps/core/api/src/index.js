@@ -29,8 +29,10 @@ import {measureAll} from './storage.js';
 import {runBobbyTask} from './bobby.js';
 import * as Sites from './sites.js';
 import {seoCheck} from './seo.js';
+import {seedWorkspaces, workspaceRoutes, ensureDemoSites} from './workspaces.js';
 
 seedTenants();
+seedWorkspaces();
 promptLogInit();
 changeLogInit();
 xaiBalanceInit();
@@ -106,6 +108,7 @@ r.get('/sections', (req, res) => {
   }
   res.json(list);
 });
+workspaceRoutes(r, {W});
 r.use('/inventory', requireFeature('server-admin'));
 inventoryRoutes(r, {W});
 // Chat for Admin (and other connected agents) — admin only
@@ -134,5 +137,6 @@ app.listen(PORT, () => {
   startScheduler();
   startHookWorker();
   setTimeout(() => measureAll(flagToGrid), 60e3).unref();
+  setTimeout(() => ensureDemoSites().catch(e => console.error('demo sites', e.message)), 20e3).unref();
   setInterval(() => measureAll(flagToGrid), 6 * 3600e3).unref();
 });

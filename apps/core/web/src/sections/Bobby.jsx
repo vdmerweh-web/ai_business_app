@@ -103,6 +103,7 @@ export default function Bobby({section, me, onMe}) {
           <p className="text-slate-600 mt-1 max-w-2xl">{section.description}. {agent} can read your information in this app, and will ask before deleting anything, spending money, or sending an email.</p>
         </div>
         <div className="flex flex-wrap items-center gap-3">
+          <BobbyMode agent={agent}/>
           {siteUrl && (
             <a href={siteUrl} target="_blank" rel="noopener noreferrer" className="inline-flex items-center gap-2 rounded-xl border border-slate-300 bg-white px-3 py-2 text-sm hover:border-brand-600 hover:text-brand-700 transition-colors">
               Look at your site <ExternalLink size={14} aria-hidden/><span className="sr-only"> (opens in a new tab)</span>
@@ -298,6 +299,27 @@ function RenameDialog({current, onClose, onSaved}) {
           </div>
         </form>
       </div>
+    </div>
+  );
+}
+
+// Test or live mode for the helper's file access. Test: read and change the test copy. Live: read the live copy only.
+function BobbyMode({agent}) {
+  const [mode, setMode] = React.useState(null);
+  const [err, setErr] = React.useState(null);
+  React.useEffect(() => { api('/bobby/mode').then(r => setMode(r.mode)).catch(() => {}); }, []);
+  if (!mode) return null;
+  const pick = m => post('/bobby/mode', {mode: m}).then(r => { setMode(r.mode); setErr(null); }).catch(e => setErr(e.message));
+  return (
+    <div role="group" aria-label={`${agent} file mode`} className="flex items-center gap-1 rounded-xl bg-white ring-1 ring-slate-300 p-1 text-sm">
+      {['test', 'live'].map(m => (
+        <button key={m} type="button" aria-pressed={mode === m} onClick={() => pick(m)}
+          className={`px-3 min-h-9 rounded-lg transition-colors ${mode === m ? (m === 'live' ? 'bg-amber-100 text-amber-900 font-medium' : 'bg-brand-50 text-brand-800 font-medium') : 'hover:bg-slate-50'}`}>
+          {m === 'test' ? 'Test mode' : 'Live mode'}
+        </button>
+      ))}
+      <Hint term="Test or live mode" meaning={`Test mode: ${agent} can read and change only the test copy. Live mode: ${agent} can only read the live copy. Never both at once. Live only changes when a person OKs a publish.`}/>
+      {err && <span role="alert" className="text-red-800 px-2">{err}</span>}
     </div>
   );
 }
